@@ -79,7 +79,7 @@ class SettingsPage(QWidget):
               "recovers. Needs a temperature sensor.", self.thermal)
         self.thermal_limit = Stepper(70, 100, 1, s.get("thermal_limit_c"), "°C")
         self.thermal_limit.valueChanged.connect(lambda v: s.update(thermal_limit_c=int(v)))
-        g.add("Thermal limit", "CPU temperature that counts as too hot.", self.thermal_limit)
+        g.add("Thermal limit", "Temperature that counts as too hot (smoothed over a few seconds).", self.thermal_limit)
         self.brightness = Toggle(s.get("brightness_control"), accessible_name="Brightness control")
         self.brightness.clicked.connect(lambda: s.update(brightness_control=self.brightness.isChecked()))
         g.add("Brightness control",
@@ -122,13 +122,15 @@ class SettingsPage(QWidget):
         g = self._group("sensors", "Sensors", None)
         self.temp_status = Label("", "body")
         self.temp_status.setWordWrap(True)
-        self.temp_row = g.add("CPU temperature", "", None)
+        self.temp_row = g.add("Temperature", "", None)
         self.temp_row.set_control(self.temp_status)
         self.temp_status.setMaximumWidth(330)
         g.add("Where readings come from",
-              "In order: LibreHardwareMonitor or OpenHardwareMonitor (if running, gives the real CPU package "
-              "temperature), then the ACPI thermal zone Windows exposes. When none works PC Cooler says so and "
-              "never makes numbers up. The thermal zone is often the motherboard's reading, not the CPU core.", None)
+              "In order: LibreHardwareMonitor, OpenHardwareMonitor or HWiNFO (free; while one of them runs "
+              "PC Cooler reads the real CPU package sensor), then the firmware thermal zone Windows exposes. "
+              "A thermal zone follows the CPU on many laptops but is not the package sensor, so it is labelled "
+              "“Thermal zone”. The value shown is the median of the last few seconds. PC Cooler never "
+              "makes numbers up and hides a zone that is stuck on one value.", None)
 
         # ---------------------------------------------------------------- power plan
         g = self._group("plan", "Power plan",
@@ -347,16 +349,19 @@ class SettingsPage(QWidget):
     def _sync_temp(self) -> None:
         state, text = self.ctx.probe.temperature_status()
         if state == "ok":
-            self.temp_status.setText(f"Reading from {text}.")
-            self.temp_row.set_description("Shown on the Dashboard and used by the thermal guard.")
+            self.temp_status.setText(f"Reading from: {text}.")
+            zone = "Thermal zone" in text
+            self.temp_row.set_description(
+                "Shown on the Dashboard and used by the thermal guard. For the CPU package sensor, run "
+                "LibreHardwareMonitor or HWiNFO." if zone else "Shown on the Dashboard and used by the thermal guard.")
         elif state == "searching":
             self.temp_status.setText("Looking for a sensor…")
             self.temp_row.set_description("")
         else:
-            self.temp_status.setText(f"Not available: {text}")
+            self.temp_status.setText(f"Unavailable. {text}")
             self.temp_row.set_description(
-                "Temperature charts and the thermal guard are off. Running LibreHardwareMonitor, or PC Cooler "
-                "as administrator, usually makes a sensor available.")
+                "Temperature charts and the thermal guard are off. Running LibreHardwareMonitor or HWiNFO "
+                "usually makes the CPU package sensor available.")
 
     def plan_text(self) -> str:
         """The plan status line."""
@@ -380,7 +385,7 @@ class SettingsPage(QWidget):
         if status == "active" and missing:
             text += f" This PC doesn't expose: {', '.join(missing)}, so those are left alone."
         if ctx.demo:
-            text += " (Demo: nothing is changed in Windows.)"
+            text += " (Preview mode: nothing is changed in Windows.)"
         return text
 
     def unsupported_settings(self) -> list[str]:

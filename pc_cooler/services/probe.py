@@ -114,7 +114,7 @@ class ScriptedProbe:
     fullscreen: bool = False
     on_ac: bool = True
     temp_c: float | None = None
-    temp_source: str = "demo"
+    temp_source: str = "sim"
     base_mhz: float | None = 2400.0
     processes: set[str] = field(default_factory=set)
     temp_state: tuple[str, str] | None = None
@@ -137,7 +137,7 @@ class ScriptedProbe:
         if self.temp_state is not None:
             return self.temp_state
         if self.temp_c is None and self.script is None:
-            return "unavailable", "No temperature sensor (demo)."
+            return "unavailable", "No temperature sensor (simulated readings)."
         return "ok", sensors.SOURCE_LABELS.get(self.temp_source, self.temp_source)
 
     def running_processes(self) -> set[str]:
@@ -148,7 +148,7 @@ class ScriptedProbe:
 
 
 def demo_script(t: float) -> dict:
-    """A plausible-looking workload for ``--demo`` and screenshots (clearly labelled as demo)."""
+    """A plausible-looking workload for ``--demo`` and screenshots (labelled "Simulated" in the UI)."""
     burst = max(0.0, math.sin(t / 47.0)) ** 3
     wobble = 0.5 + 0.5 * math.sin(t / 7.3) * math.sin(t / 3.1)
     load = 8 + 55 * burst + 10 * wobble

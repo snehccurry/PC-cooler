@@ -198,10 +198,10 @@ class InsightsPage(QWidget):
                 self.g_clock.set_unavailable("Not available")
             if sample.temp is not None:
                 self.g_temp.set_value(sample.temp.celsius)
-                self.g_temp.set_caption(sample.temp.label.split(" (")[0])
+                self.g_temp.set_caption(sample.temp.caption)
                 self.g_temp.set_color(QColor(pal.warning) if sample.temp.celsius >= 85 else QColor(pal.accent))
             else:
-                self.g_temp.set_unavailable("No sensor")
+                self.g_temp.set_unavailable("Unavailable")
         if state.paused or state.applied is None:
             self.g_limit.set_unavailable("Paused")
         else:

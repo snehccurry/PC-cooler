@@ -78,7 +78,8 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     p.add_argument("--headless", action="store_true", help="run without a window or tray icon")
     p.add_argument("--restore", action="store_true",
                    help="give your original power plan back and delete the PC Cooler plan, then exit")
-    p.add_argument("--demo", action="store_true", help="simulated readings; nothing is changed in Windows")
+    p.add_argument("--preview", "--demo", dest="demo", action="store_true",
+                   help="preview mode: simulated readings; nothing is changed in Windows")
     p.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")
     p.add_argument("--self-test", nargs="?", const="", default=None, metavar="REPORT", help=argparse.SUPPRESS)
     args, _unknown = p.parse_known_args(list(argv))

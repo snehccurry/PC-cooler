@@ -340,11 +340,13 @@ class DashboardPage(QWidget):
                 self.g_clock.set_unavailable("Not available")
             if sample.temp is not None:
                 self.g_temp.set_value(sample.temp.celsius)
-                self.g_temp.set_caption(sample.temp.label)
+                self.g_temp.set_caption(sample.temp.caption)
+                self.g_temp.setToolTip(f"Source: {sample.temp.label}. The median of the last few seconds.")
                 self.g_temp.set_color(QColor(pal.warning) if sample.temp.celsius >= 85 else QColor(pal.accent))
             else:
                 status, _text = self.ctx.probe.temperature_status()
-                self.g_temp.set_unavailable("Searching…" if status == "searching" else "No sensor · see Settings")
+                self.g_temp.set_unavailable("Searching…" if status == "searching" else "Unavailable · see Settings")
+                self.g_temp.setToolTip(_text)
         self.g_limit.set_color(color)
         if state.paused or cap is None:
             self.g_limit.set_unavailable("Windows decides")
@@ -461,7 +463,7 @@ class DashboardPage(QWidget):
             return
         if ctx.demo:
             b.set_tone("accent")
-            b.set_text("Demo mode: readings are simulated and no power settings are changed.")
+            b.set_text("Preview mode: readings are simulated and no power settings are changed.")
             b.set_actions([])
             b.set_dismissible(False)
             b.setVisible(True)
