@@ -348,6 +348,10 @@ def _describe(mode: Mode) -> str:
     return f"{mode.behavior.capitalize()}, CPU {lo}–{hi}%"
 
 
+def _count(n: int, noun: str) -> str:
+    return f"{n} {noun}{'' if n == 1 else 's'}"
+
+
 def plan_changes(plan: Plan, how: str, settings: dict[str, Any], current: dict[str, Mode]) -> ImportResult:
     """Preview and settings updates for importing *plan* (*how*: ``"new"`` or ``"overwrite"``).
 
@@ -405,8 +409,8 @@ def plan_changes(plan: Plan, how: str, settings: dict[str, Any], current: dict[s
         added.append(key)
         if new_mode.in_cycle and key not in cycle:
             cycle.append(key)
-        renamed = "" if name == mode.name else f" (renamed from {mode.name})"
-        changes.append(Change("add", f"New mode: {name}{renamed} ({_describe(new_mode)})"))
+        renamed = "" if name == mode.name else f", renamed from {mode.name}"
+        changes.append(Change("add", f"New mode: {name} ({_describe(new_mode)}){renamed}"))
 
     updates: dict[str, Any] = {"custom_modes": custom, "mode_ranges": ranges, "cycle": cycle}
     known = set(current) | {str(d.get("key")) for d in custom}
@@ -424,7 +428,11 @@ def plan_changes(plan: Plan, how: str, settings: dict[str, Any], current: dict[s
             for k in ("game_list", "game_excludes"):
                 if k in auto:
                     auto[k] = clean_exe_list([*settings.get(k, []), *auto[k]])
+            kept = [k for k in auto if k not in ("game_list", "game_excludes") and settings.get(k) != auto[k]]
             auto = {k: v for k, v in auto.items() if k in ("game_list", "game_excludes")}
+            if kept:
+                changes.append(Change("skip", "Automatic game mode: your own switches stay as they are "
+                                              "(choose Overwrite to take the plan's)"))
         for k, v in auto.items():
             if settings.get(k) != v:
                 updates[k] = v
@@ -435,10 +443,15 @@ def plan_changes(plan: Plan, how: str, settings: dict[str, Any], current: dict[s
             if "game_mode" in updates:
                 names = {**{k: m.name for k, m in current.items()}, **{str(d.get("key")): str(d.get("name")) for d in custom}}
                 parts.append(f"games use {names.get(updates['game_mode'], updates['game_mode'])}")
-            if "game_list" in updates:
-                parts.append(f"{len(updates['game_list'])} games listed")
-            if "game_excludes" in updates:
-                parts.append(f"{len(updates['game_excludes'])} programs excluded")
+            for k, noun in (("game_list", "game"), ("game_excludes", "excluded program")):
+                if k not in updates:
+                    continue
+                if how == "new":
+                    new_items = [x for x in updates[k] if x not in settings.get(k, [])]
+                    parts.append(f"add {_count(len(new_items), noun)} ({', '.join(new_items[:3])}"
+                                 f"{'…' if len(new_items) > 3 else ''})")
+                else:
+                    parts.append(f"{_count(len(updates[k]), noun)} listed")
             changes.append(Change("settings", "Automatic game mode: " + ", ".join(p for p in parts if p)))
 
     if plan.rules is not None:
@@ -452,6 +465,10 @@ def plan_changes(plan: Plan, how: str, settings: dict[str, Any], current: dict[s
             mine = [dict(r) for r in settings.get("rules", [])]
             have = {(str(r.get("exe")), str(r.get("trigger"))) for r in mine}
             extra = [r for r in rules if (r["exe"], r["trigger"]) not in have]
+            dupes = [r["exe"] for r in rules if (r["exe"], r["trigger"]) in have]
+            if dupes:
+                changes.append(Change("skip", f"App rules: you already have a rule for {', '.join(dupes[:3])}"
+                                              f"{'…' if len(dupes) > 3 else ''}; yours is kept"))
             if extra:
                 updates["rules"] = mine + extra
                 changes.append(Change("settings", f"App rules: add {len(extra)} ({', '.join(r['exe'] for r in extra[:3])}"
@@ -464,6 +481,6 @@ def plan_changes(plan: Plan, how: str, settings: dict[str, Any], current: dict[s
     for k in ("custom_modes", "mode_ranges", "cycle"):
         if updates[k] == settings.get(k, [] if k != "mode_ranges" else {}):
             updates.pop(k)
-    if not changes:
+    if not updates and not any("no change" in c.text for c in changes):
         changes.append(Change("skip", "Nothing to change: you already have all of this."))
     return ImportResult(tuple(changes), updates, tuple(added))

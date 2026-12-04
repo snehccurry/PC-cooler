@@ -147,7 +147,7 @@ def test_import_as_new_renames_and_adds_to_cycle() -> None:
     plan = parse_plan(to_code({"format": "pccooler-plan", "version": 1, "modes": [shared]}))
     result = plan_changes(plan, "new", settings, _current(settings))
     assert [c.kind for c in result.changes] == ["add"]
-    assert "Library 2 (renamed from Library)" in result.changes[0].text
+    assert result.changes[0].text.startswith("New mode: Library 2 (") and "renamed from Library" in result.changes[0].text
     new_key = result.added_keys[0]
     assert new_key != "custom-library"
     assert [d["name"] for d in result.updates["custom_modes"]] == ["Library", "Library 2"]
@@ -167,7 +167,7 @@ def test_overwrite_replaces_a_custom_mode_and_sets_builtin_ranges() -> None:
     texts = [c.text for c in result.changes]
     assert texts[0] == "Glide: CPU range 50–100% → 30–80%"
     assert texts[1].startswith("Replace Library with Library")
-    assert "Automatic game mode: turned on, games use Library, 1 games listed" in texts
+    assert "Automatic game mode: turned on, games use Library, 1 game listed" in texts
     assert "App rules: replace yours with 1 rule" in texts
     u = result.updates
     assert u["mode_ranges"] == {"glide": [30, 80]}
@@ -184,7 +184,9 @@ def test_import_as_new_merges_lists_and_remaps_rules() -> None:
     result = plan_changes(parse_plan(json.dumps(doc)), "new", settings, _current(settings))
     u = result.updates
     assert u["game_list"] == ["mine.exe", "theirs.exe"]
+    assert "Automatic game mode: add 1 game (theirs.exe)" in [c.text for c in result.changes]
     assert "auto_game" not in u  # your own switches stay as they are
+    assert any(c.kind == "skip" and "switches stay" in c.text for c in result.changes)
     assert u["rules"][0]["mode"] == result.added_keys[0]
 
 

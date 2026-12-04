@@ -191,7 +191,9 @@ class SidebarStatus(KeyboardFocusMixin, QAbstractButton):
             cap = state.applied.max_cpu if state.applied is not None else None
             secondary = f"CPU limit {cap}%" if cap is not None else state.mode.tagline
             if state.override is not None:
-                secondary = f"Rule · limit {cap}%" if cap is not None else "App rule"
+                trigger = getattr(state.override, "trigger", "")
+                what = {"game": "Game", "fullscreen": "Full screen"}.get(trigger, "Rule")
+                secondary = f"{what} · limit {cap}%" if cap is not None else what
         key = (primary, secondary, state.mode.key, state.paused)
         if key == self._key:
             return

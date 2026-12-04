@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPaintEvent, QTextOption
+from PySide6.QtGui import QColor, QFontMetrics, QGuiApplication, QPainter, QPaintEvent, QTextOption
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from pc_cooler import __version__, paths
@@ -39,6 +39,10 @@ def current_plan_settings(ctx: AppContext) -> dict[str, Any]:
     return {k: ctx.settings.get(k) for k in _SETTING_KEYS}
 
 
+#: QSS border + padding of a text area, top and bottom (theme.build_stylesheet: 1 px + 6 px).
+_CHROME = 14
+
+
 def _file_name(name: str) -> str:
     safe = "".join(c if c.isalnum() or c in " -_" else "-" for c in name).strip() or "plan"
     return f"{safe}{plans.FILE_SUFFIX}"
@@ -53,6 +57,13 @@ class _CodeBox(TextArea):
         self.setWordWrapMode(QTextOption.WrapMode.WrapAnywhere)
         self._lines = lines
         self._apply_height()
+
+    def _apply_height(self) -> None:
+        """Exactly ``lines`` whole lines. The wrapped next line would show through the bottom document
+        margin, so only the top margin is counted; the QSS padding still gives the text room below."""
+        fm = QFontMetrics(self.font())
+        margin = int(self.document().documentMargin())
+        self.setFixedHeight(int(fm.lineSpacing() * self._lines + margin + _CHROME))
 
 
 # =========================================================================== share

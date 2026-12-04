@@ -434,7 +434,7 @@ BUILTIN_MODES: tuple[Mode, ...] = (
         color="#FF8A4C",
         battery_max=100,
         description=(
-            "Full speed: the whole processor range, aggressive turbo boost and an active cooling "
+            "Full speed: by default the whole processor range, with aggressive turbo boost and an active cooling "
             "policy (fans first). Louder and warmer, as fast as your PC gets."
         ),
         use_for="Games, rendering, compiling, exports",

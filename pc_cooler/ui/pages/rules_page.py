@@ -65,7 +65,7 @@ class RulesPage(QWidget):
         self.auto_toggle = Toggle(s.get("auto_game"), accessible_name="Automatic game mode")
         self.auto_toggle.clicked.connect(lambda: s.update(auto_game=self.auto_toggle.isChecked()))
         auto.add("Switch modes for games automatically",
-                 "Games in your Steam, Epic, GOG, Xbox, Riot, EA, Ubisoft or Amazon library, exclusive full-screen "
+                 "Games in your Steam, Epic, GOG, Xbox, Riot, Battle.net, EA, Ubisoft or Amazon library, exclusive full-screen "
                  "games and the games you list below. Back to your own mode a few seconds after the game closes.",
                  self.auto_toggle)
         self.game_mode = Select(self._mode_options(), s.get("game_mode"), min_width=180)
@@ -77,7 +77,9 @@ class RulesPage(QWidget):
                  "Browsers, video players and launchers never count. Add anything else to the exclude list.", self.game_fs)
         self.now_label = Label("", "body", tone="muted")
         self.now_label.setWordWrap(True)
-        self.now_label.setMaximumWidth(380)
+        self.now_label.setMinimumWidth(420)
+        self.now_label.setMaximumWidth(640)
+        self.now_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.now_row = auto.add("In front now", None, self.now_label)
         self.add_front_game = Button("It's a game", "secondary", size="sm", icon="gamepad")
         self.add_front_game.clicked.connect(lambda: self._add_front("game_list"))
