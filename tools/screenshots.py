@@ -56,7 +56,19 @@ SHOTS: dict[str, tuple[str, str]] = {
     "insights-light.png": ("light", "shot_insights"),
     "rules-dark.png": ("dark", "shot_rules"),
     "tray-menu-dark.png": ("dark", "shot_tray"),
+    "mode-range-dark.png": ("dark", "shot_mode_range"),
+    "mode-range-light.png": ("light", "shot_mode_range"),
+    "automatic-dark.png": ("dark", "shot_automatic"),
+    "automatic-light.png": ("light", "shot_automatic"),
+    "dashboard-game-dark.png": ("dark", "shot_dashboard_game"),
+    "share-dark.png": ("dark", "shot_share"),
+    "share-light.png": ("light", "shot_share"),
+    "import-dark.png": ("dark", "shot_import"),
+    "import-light.png": ("light", "shot_import"),
 }
+
+GAME_EXE = "eldenring.exe"
+GAME_PATH = r"D:\SteamLibrary\steamapps\common\ELDEN RING\Game\eldenring.exe"
 
 
 # =========================================================================== environment
@@ -491,6 +503,107 @@ class Shooter:
         menu.hide()
         self.pump()
         return self.compose_rows([[grab]], pad=30)
+
+    def shot_mode_range(self) -> Any:
+        """Turbo with an adjusted CPU range: the slider, its bubbles and "Reset to default"."""
+        engine = self.ctx.engine
+        engine.set_range("turbo", 35, 90)
+        page = self.show_page("modes")
+        page.select("turbo")
+        self.pump()
+        page.scroll.verticalScrollBar().setValue(page.detail.y() - 24)
+        self.pump(8)
+        shot = self.grab_window()
+        engine.reset_range("turbo")
+        self.pump()
+        return shot
+
+    def start_game(self) -> None:
+        """A Steam game in front, full screen, confirmed by the detector."""
+        ctx = self.ctx
+        probe = ctx.probe
+        ctx.settings.update(auto_game=True, game_mode="turbo", game_list=["dolphin.exe", "yuzu.exe"],
+                            game_excludes=["vlc.exe"])
+        probe.foreground, probe.foreground_path, probe.fullscreen = GAME_EXE, GAME_PATH, True
+        probe.processes = {"explorer.exe", "steam.exe", GAME_EXE}
+        ctx.settings.update(rules=[r for r in ctx.settings.get("rules") if r["exe"] != "steam.exe"])
+        for _ in range(3):
+            self.tick(2)
+            ctx.rules.check()
+        self.tick(12)
+        if ctx.toast is not None:
+            ctx.toast.hide()
+
+    def stop_game(self) -> None:
+        ctx = self.ctx
+        probe = ctx.probe
+        probe.foreground, probe.foreground_path, probe.fullscreen = "explorer.exe", None, False
+        probe.processes = {"explorer.exe", "code.exe"}
+        ctx.rules.detector.reset()
+        ctx.settings.update(auto_game=False)
+        self.tick(2)  # a fresh sample without the full-screen game first
+        ctx.rules.check()
+        ctx.engine.set_override(None)
+        self.tick(30)
+        if ctx.toast is not None:
+            ctx.toast.hide()
+
+    def shot_automatic(self) -> Any:
+        self.start_game()
+        page = self.show_page("rules")
+        page.on_shown()
+        self.pump()
+        try:
+            return self.grab_window()
+        finally:
+            self.stop_game()
+
+    def shot_dashboard_game(self) -> Any:
+        self.start_game()
+        try:
+            return self.shot_dashboard()
+        finally:
+            self.stop_game()
+
+    def shot_share(self) -> Any:
+        from pc_cooler.ui.pages.plan_sheets import SharePlanSheet
+
+        engine = self.ctx.engine
+        engine.set_range("glide", 40, 90)
+        page = self.show_page("modes")
+        page.select("custom-library")
+        sheet = SharePlanSheet(self.ctx, engine.mode("custom-library"))
+        self.window.show_sheet(sheet)
+        self.pump(12)
+        shot = self.grab_window()
+        self.window.sheets.close_sheet()
+        engine.reset_range("glide")
+        self.pump(8)
+        return shot
+
+    def shot_import(self) -> Any:
+        from pc_cooler.core import plans
+        from pc_cooler.core.modes import builtin, mode_from_dict, with_range
+        from pc_cooler.ui.pages.plan_sheets import ImportPlanSheet
+
+        streamer = mode_from_dict({
+            "key": "custom-streaming", "name": "Streaming", "tagline": "Steady clocks for OBS + a game",
+            "behavior": "fixed", "icon": "bolt", "color": "#F59E0B",
+            "low": {"max_cpu": 85, "min_cpu": 30, "boost": "efficient", "cooling": "active", "epp": 30},
+            "high": {"max_cpu": 85, "min_cpu": 30, "boost": "efficient", "cooling": "active", "epp": 30},
+        })
+        doc = {"format": plans.FORMAT, "version": plans.VERSION, "kind": "all", "name": "Sam's streaming setup",
+               "modes": [dict(with_range(builtin("glide"), 30, 80).to_dict(), based_on="glide"), streamer.to_dict()],
+               "automatic": {"auto_game": True, "game_mode": "custom-streaming", "game_list": ["dolphin.exe"]},
+               "rules": [{"exe": "obs64.exe", "mode": "custom-streaming", "trigger": "running", "enabled": True}]}
+        self.show_page("modes")
+        sheet = ImportPlanSheet(self.ctx, plans.to_code(doc))
+        self.window.show_sheet(sheet)
+        self.pump(12)
+        shot = self.grab_window()
+        self.window.sheets.close_sheet()
+        self.pump(8)
+        return shot
 
     # ------------------------------------------------------------------ driver
     def run_theme(self, theme: str, names: Sequence[str]) -> None:
