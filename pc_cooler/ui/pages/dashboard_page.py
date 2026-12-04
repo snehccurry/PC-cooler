@@ -18,7 +18,7 @@ from pc_cooler.services.engine import OFF_MODE, EngineState
 from pc_cooler.ui import fonts, theme
 from pc_cooler.ui.mode_style import OFF_COLOR, boost_text, cooling_text, key_color, mode_color, paint_mode_tile
 from pc_cooler.ui.pages._kit import Legend, ModeChooser
-from pc_cooler.ui.widgets import Button, Card, InlineBanner, PageHeader, PageScroll
+from pc_cooler.ui.widgets import Button, Card, InlineBanner, Label, LinkButton, PageHeader, PageScroll, Toggle
 from pc_cooler.ui.widgets._common import fill_rounded
 from pc_cooler.ui.widgets.gauge import Gauge
 from pc_cooler.ui.widgets.line_chart import Band, LineChart, Series
@@ -124,6 +124,24 @@ class ModeHero(QWidget):
         p.end()
 
 
+class IconLabel(QWidget):
+    """A small themed icon."""
+
+    def __init__(self, name: str, size: int = 18, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._name = name
+        self.setFixedSize(size, size)
+        theme.current().changed.connect(self.update)
+
+    def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802
+        from pc_cooler.ui import icons
+
+        pm = icons.pixmap(self._name, self.width(), QColor(theme.palette().text_muted), self.devicePixelRatioF())
+        p = QPainter(self)
+        p.drawPixmap(0, 0, pm)
+        p.end()
+
+
 class ModeShareBar(QWidget):
     """A single horizontal bar split by time per mode, with a legend under it."""
 
@@ -212,6 +230,21 @@ class DashboardPage(QWidget):
         self.chooser.chosen.connect(lambda k: ctx.engine.set_mode(k, "app"))
         hero_card.body.addSpacing(4)
         hero_card.body.addWidget(self.chooser)
+        auto = QHBoxLayout()
+        auto.setSpacing(10)
+        self.auto_toggle = Toggle(ctx.settings.get("auto_game"), accessible_name="Automatic game mode")
+        self.auto_toggle.clicked.connect(lambda: ctx.settings.update(auto_game=self.auto_toggle.isChecked()))
+        self.auto_icon = IconLabel("gamepad", 18)
+        self.auto_title = Label("Automatic game mode", "label")
+        self.auto_text = Label("", "caption", tone="muted")
+        self.auto_more = LinkButton("Games and rules", tone="accent")
+        self.auto_more.clicked.connect(lambda: ctx.window.show_page("rules") if ctx.window is not None else None)
+        auto.addWidget(self.auto_toggle)
+        auto.addWidget(self.auto_icon)
+        auto.addWidget(self.auto_title)
+        auto.addWidget(self.auto_text, 1)
+        auto.addWidget(self.auto_more)
+        hero_card.body.addLayout(auto)
         col.add(hero_card)
 
         # gauges
@@ -285,6 +318,8 @@ class DashboardPage(QWidget):
             self._rebuild_chooser()
         if key in ("welcome_dismissed", "control_enabled"):
             self._update_banner()
+        if key in ("auto_game", "game_mode"):
+            self._update_auto(self.ctx.engine.state())
 
     def _rebuild_chooser(self) -> None:
         engine = self.ctx.engine
@@ -318,7 +353,11 @@ class DashboardPage(QWidget):
         if sample is not None:
             chips.append("Plugged in" if sample.on_ac else "On battery")
         if state.override is not None and not state.paused:
-            chips.insert(0, f"App rule: {state.override.reason}")
+            if state.override.trigger == "game":
+                chips.insert(0, f"Game: {state.override.title or state.override.exe}")
+            else:
+                chips.insert(0, f"App rule: {state.override.reason}")
+        self._update_auto(state)
         self.hero.set_state(mode, state.paused, "" if state.paused else state.reason, cap, target, chips)
         self.header.set_subtitle(self._subtitle(state))
         self.pause_button.setText("Resume control" if state.paused else "Pause control")
@@ -354,6 +393,25 @@ class DashboardPage(QWidget):
             self.g_limit.set_value(cap)
             self.g_limit.set_target(target)
             self.g_limit.set_caption("thermal guard" if state.thermal_limited else (f"→ {target}%" if target != cap else "applied"))
+
+    def _update_auto(self, state: EngineState) -> None:
+        ctx = self.ctx
+        on = bool(ctx.settings.get("auto_game"))
+        if self.auto_toggle.isChecked() != on:
+            self.auto_toggle.setChecked(on)
+        game_mode = ctx.engine.mode(ctx.settings.get("game_mode"))
+        gname = game_mode.name if game_mode else "Turbo"
+        own = ctx.engine.mode(state.user_mode)
+        game = ctx.rules.game if ctx.rules is not None else None
+        if not on:
+            text = f"Off · turn on to use {gname} while a game runs"
+        elif game is not None and state.override is not None and state.override.trigger == "game":
+            text = f"{game.title} detected · {gname} until it closes, then back to {own.name if own else 'your mode'}"
+        elif game is not None:
+            text = f"{game.title} detected · you picked a mode yourself, so it stays"
+        else:
+            text = f"On · games switch to {gname}, then back to {own.name if own else 'your mode'}"
+        self.auto_text.setText(text)
 
     def _subtitle(self, state: EngineState) -> str:
         if state.paused:

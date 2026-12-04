@@ -106,12 +106,14 @@ class Tray(QObject):
         self.tray_icon.hide()
 
     def action(self, name: str) -> QAction:
-        """Menu action: ``status``, ``show``, ``cycle``, ``pause``, ``quit`` or ``mode:<key>``."""
+        """Menu action: ``status``, ``show``, ``cycle``, ``pause``, ``auto_game``, ``quit`` or ``mode:<key>``."""
         return self._actions[name]
 
     def _on_setting(self, key: str) -> None:
         if key in ("hotkeys", "hotkeys_enabled"):
             self._build_menu()
+        elif key == "auto_game":
+            self.refresh()
 
     def _on_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
@@ -151,6 +153,9 @@ class Tray(QObject):
                                   shortcut_text=self._hotkey_text(CYCLE_ACTION))
         a["pause"] = m.add_action("Pause control", engine.toggle_pause, icon="pause",
                                   shortcut_text=self._hotkey_text(PAUSE_ACTION))
+        settings = self._ctx.settings
+        a["auto_game"] = m.add_action("Automatic game mode",
+                                      lambda: settings.update(auto_game=not settings.get("auto_game")), checkable=True)
         m.add_separator()
         a["quit"] = m.add_action("Quit PC Cooler", self._quit, icon="power")
         self.refresh()
@@ -178,6 +183,9 @@ class Tray(QObject):
                 status.setText("Paused · your own plan")
             else:
                 status.setText(f"{state.mode.name} · CPU limit {cap}%" if cap is not None else state.mode.name)
+        auto = self._actions.get("auto_game")
+        if auto is not None:
+            auto.setChecked(bool(self._ctx.settings.get("auto_game")))
         pause = self._actions.get("pause")
         if pause is not None:
             pause.setText("Resume control" if state.paused else "Pause control")

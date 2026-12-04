@@ -47,6 +47,7 @@ from pc_cooler.ui.widgets.labels import (
 from pc_cooler.ui.widgets.list_row import ListRow
 from pc_cooler.ui.widgets.menu import Menu, is_windows_11, round_window_corners
 from pc_cooler.ui.widgets.page import PageHeader, PageScroll
+from pc_cooler.ui.widgets.pill_list import PillList
 from pc_cooler.ui.widgets.popover import Popover
 from pc_cooler.ui.widgets.popup import PRIORITIES, FloatingPanel, PopupStack, compute_layout, paint_shadow
 from pc_cooler.ui.widgets.progress_ring import ProgressRing
@@ -90,6 +91,7 @@ __all__ = [
     "Micro",
     "PageHeader",
     "PageScroll",
+    "PillList",
     "Popover",
     "PopupStack",
     "ProgressRing",

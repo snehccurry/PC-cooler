@@ -113,6 +113,7 @@ MODULES: tuple[str, ...] = (
     "pc_cooler.ui.widgets.list_row",
     "pc_cooler.ui.widgets.menu",
     "pc_cooler.ui.widgets.page",
+    "pc_cooler.ui.widgets.pill_list",
     "pc_cooler.ui.widgets.popover",
     "pc_cooler.ui.widgets.popup",
     "pc_cooler.ui.widgets.progress_ring",

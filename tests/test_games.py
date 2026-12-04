@@ -127,3 +127,52 @@ def test_rules_service_switches_to_the_game_mode_and_back(ctx: Any) -> None:
     assert ctx.engine.effective_key == "focus"
     ctx.settings.update(auto_game=False)
     assert ctx.rules.check() is None
+
+
+def test_rules_page_automatic_section(window: Any, qtbot: Any) -> None:
+    ctx = window.ctx
+    page = window.page("rules")
+    window.show_page("rules")
+    page.auto_toggle.click()
+    assert ctx.settings.get("auto_game")
+    page.games_field.set_text("Dolphin")
+    page.add_exe("game_list", page.games_field)
+    assert ctx.settings.get("game_list") == ["dolphin.exe"]
+    assert page.games_list.items() == ["dolphin.exe"]
+    page.excl_field.set_text("dolphin.exe")
+    page.add_exe("game_excludes", page.excl_field)
+    assert ctx.settings.get("game_excludes") == ["dolphin.exe"]
+    assert ctx.settings.get("game_list") == []  # moved, not in both lists
+    page.excl_list.pill("dolphin.exe").click()  # type: ignore[union-attr]
+    assert ctx.settings.get("game_excludes") == []
+    page.excl_field.set_text("bad/name?")
+    page.add_exe("game_excludes", page.excl_field)
+    assert ctx.settings.get("game_excludes") == []
+    # the program in front can be added with one click
+    ctx.probe.foreground = "emu.exe"
+    ctx.clock.advance(1)
+    ctx.engine.tick()
+    ctx.rules.check()
+    page._update_now()  # noqa: SLF001
+    assert "emu.exe" in page.now_label.text()
+    assert page.add_front_game.isVisibleTo(page)
+    page.add_front_game.click()
+    assert ctx.settings.get("game_list") == ["emu.exe"]
+
+
+def test_dashboard_and_tray_show_automatic_mode(window: Any) -> None:
+    ctx = window.ctx
+    dash = window.page("dashboard")
+    window.show_page("dashboard")
+    dash.refresh()
+    assert "Off" in dash.auto_text.text()
+    dash.auto_toggle.click()
+    assert ctx.settings.get("auto_game")
+    assert "games switch to Turbo" in dash.auto_text.text()
+    from pc_cooler.ui.tray import Tray
+
+    tray = Tray(ctx)
+    assert tray.action("auto_game").isChecked()
+    tray.action("auto_game").trigger()
+    assert not ctx.settings.get("auto_game")
+    tray.menu.deleteLater()

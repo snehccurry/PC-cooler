@@ -1,4 +1,4 @@
-"""App rules: "while game.exe runs, use Turbo", plus the full-screen-app rule."""
+"""App rules: automatic game mode, "while game.exe runs, use Turbo", and the full-screen-app rule."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from PySide6.QtCore import QSize, QStringListModel, Qt
 from PySide6.QtWidgets import QCompleter, QHBoxLayout, QVBoxLayout, QWidget
 
+from pc_cooler.core.games import clean_exe_list
 from pc_cooler.core.rules import TRIGGERS, normalize_exe, rules_from_settings, validate_exe
 from pc_cooler.ui.pages.modes_page import ModeTile
 from pc_cooler.ui.widgets import (
@@ -20,6 +21,7 @@ from pc_cooler.ui.widgets import (
     ListRow,
     PageHeader,
     PageScroll,
+    PillList,
     Select,
     SettingsGroup,
     TextField,
@@ -48,7 +50,7 @@ class RulesPage(QWidget):
         outer.addWidget(self.scroll)
         self.header = PageHeader(
             "App rules", [],
-            subtitle="Switch modes automatically while a program runs. When the program closes, your own mode comes back.",
+            subtitle="Switch modes automatically: for games, or while a program runs. When it closes, your own mode comes back.",
         )
         self.scroll.add(self.header)
 
@@ -56,12 +58,52 @@ class RulesPage(QWidget):
         self.status.setVisible(False)
         self.scroll.add(self.status)
 
+        # automatic game mode
+        s = ctx.settings
+        auto = SettingsGroup("Automatic game mode",
+                             "Watches the window in front every 3 seconds. Nothing leaves your PC.")
+        self.auto_toggle = Toggle(s.get("auto_game"), accessible_name="Automatic game mode")
+        self.auto_toggle.clicked.connect(lambda: s.update(auto_game=self.auto_toggle.isChecked()))
+        auto.add("Switch modes for games automatically",
+                 "Games in your Steam, Epic, GOG, Xbox, Riot, EA, Ubisoft or Amazon library, exclusive full-screen "
+                 "games and the games you list below. Back to your own mode a few seconds after the game closes.",
+                 self.auto_toggle)
+        self.game_mode = Select(self._mode_options(), s.get("game_mode"), min_width=180)
+        self.game_mode.valueChanged.connect(lambda v: s.update(game_mode=v))
+        auto.add("Mode for games", None, self.game_mode)
+        self.game_fs = Toggle(s.get("game_fullscreen"), accessible_name="Treat other full-screen apps as games")
+        self.game_fs.clicked.connect(lambda: s.update(game_fullscreen=self.game_fs.isChecked()))
+        auto.add("Treat other full-screen apps as games",
+                 "Browsers, video players and launchers never count. Add anything else to the exclude list.", self.game_fs)
+        self.now_label = Label("", "body", tone="muted")
+        self.now_label.setWordWrap(True)
+        self.now_label.setMaximumWidth(380)
+        self.now_row = auto.add("In front now", None, self.now_label)
+        self.add_front_game = Button("It's a game", "secondary", size="sm", icon="gamepad")
+        self.add_front_game.clicked.connect(lambda: self._add_front("game_list"))
+        self.add_front_excl = Button("Not a game", "secondary", size="sm")
+        self.add_front_excl.clicked.connect(lambda: self._add_front("game_excludes"))
+        self.now_row.add_control(self.add_front_game)
+        self.now_row.add_control(self.add_front_excl)
+        self.scroll.add(auto)
+
+        lists = Card("Your games and exclusions", "Program names, e.g. emulator.exe. Your lists win over the automatic detection.")
+        cols = QHBoxLayout()
+        cols.setSpacing(24)
+        self.games_list, self.games_field = self._list_editor(cols, "game_list", "Always a game", "Add a game, e.g. dolphin.exe",
+                                                              "No games added. Store games are found on their own.")
+        self.excl_list, self.excl_field = self._list_editor(cols, "game_excludes", "Never a game",
+                                                            "Add a program, e.g. photoshop.exe", "Nothing excluded.")
+        lists.body.addLayout(cols)
+        self.scroll.add(lists)
+        self._sync_lists()
+
         # full-screen
-        group = SettingsGroup("Full-screen apps", "Games and full-screen video are detected from the window in front.")
+        group = SettingsGroup("Full-screen apps", "The simpler rule: any full-screen window, games and video alike.")
         self.fs_toggle = Toggle(ctx.settings.get("fullscreen_turbo"), accessible_name="Use a mode for full-screen apps")
         self.fs_toggle.clicked.connect(lambda: ctx.settings.update(fullscreen_turbo=self.fs_toggle.isChecked()))
         group.add("Switch mode while a full-screen app is in front",
-                  "Handy for games that aren't in your rules. Your rules below take priority.", self.fs_toggle)
+                  "Your rules and automatic game mode take priority.", self.fs_toggle)
         self.fs_mode = Select(self._mode_options(), ctx.settings.get("fullscreen_mode"), min_width=180)
         self.fs_mode.valueChanged.connect(lambda v: ctx.settings.update(fullscreen_mode=v))
         group.add("Mode for full-screen apps", None, self.fs_mode)
@@ -105,12 +147,15 @@ class RulesPage(QWidget):
         ctx.settings.changed.connect(self._on_setting)
         ctx.engine.modes_changed.connect(self._modes_changed)
         ctx.engine.mode_changed.connect(lambda *_a: self._update_status())
+        ctx.engine.ticked.connect(self._on_tick)
+        self._tick_n = 0
         self.rebuild()
         self._update_status()
 
     # ------------------------------------------------------------------ API
     def on_shown(self) -> None:
         """Refresh the program suggestions from what's running now."""
+        self._update_now()
         try:
             names = sorted(self.ctx.probe.running_processes())
         except Exception:  # noqa: BLE001 - suggestions are optional
@@ -136,6 +181,82 @@ class RulesPage(QWidget):
         if self.ctx.rules is not None:
             self.ctx.rules.check()
 
+    def _list_editor(self, cols: QHBoxLayout, key: str, title: str, placeholder: str,
+                     empty: str) -> tuple[PillList, TextField]:
+        col = QVBoxLayout()
+        col.setSpacing(8)
+        col.addWidget(Label(title, "label"))
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        field = TextField(placeholder, icon="app")
+        add = Button("Add", "secondary", icon="plus")
+        row.addWidget(field, 1)
+        row.addWidget(add)
+        col.addLayout(row)
+        pills = PillList(empty)
+        pills.removed.connect(lambda item, k=key: self._remove_exe(k, item))
+        col.addWidget(pills)
+        col.addStretch(1)
+        field.returnPressed.connect(lambda k=key, f=field: self.add_exe(k, f))
+        add.clicked.connect(lambda _c=False, k=key, f=field: self.add_exe(k, f))
+        cols.addLayout(col, 1)
+        return pills, field
+
+    def add_exe(self, key: str, field: TextField) -> None:
+        """Add the program in *field* to the games (``game_list``) or exclude list."""
+        error = validate_exe(field.text())
+        if error:
+            field.set_error(error)
+            return
+        self._add_to(key, normalize_exe(field.text()))
+        field.clear()
+
+    def _add_to(self, key: str, exe: str) -> None:
+        other = "game_excludes" if key == "game_list" else "game_list"
+        items = clean_exe_list([*self.ctx.settings.get(key), exe])
+        others = [x for x in clean_exe_list(self.ctx.settings.get(other)) if x != exe]
+        self.ctx.settings.update(**{key: items, other: others})
+
+    def _remove_exe(self, key: str, exe: str) -> None:
+        self.ctx.settings.update(**{key: [x for x in clean_exe_list(self.ctx.settings.get(key)) if x != exe]})
+
+    def _add_front(self, key: str) -> None:
+        sample = self.ctx.engine.last_sample
+        if sample is not None and sample.foreground:
+            self._add_to(key, normalize_exe(sample.foreground))
+
+    def _sync_lists(self) -> None:
+        self.games_list.set_items(clean_exe_list(self.ctx.settings.get("game_list")))
+        self.excl_list.set_items(clean_exe_list(self.ctx.settings.get("game_excludes")))
+
+    def _on_tick(self, *_a: object) -> None:
+        self._tick_n += 1
+        if self.isVisible() and self._tick_n % 3 == 0:
+            self._update_now()
+
+    def _update_now(self) -> None:
+        on = self.ctx.settings.get("auto_game")
+        sample = self.ctx.engine.last_sample
+        exe = normalize_exe(sample.foreground) if sample is not None and sample.foreground else ""
+        rules = self.ctx.rules
+        game = rules.game if rules is not None else None
+        verdict = rules.last_verdict if rules is not None else None
+        if not on:
+            text = "Automatic game mode is off."
+        elif game is not None:
+            text = f"Game detected: {game.title} ({game.reason})."
+        elif exe and verdict is not None:
+            text = f"{exe}: {verdict.reason}."
+        else:
+            text = "Watching for games."
+        self.now_label.setText(text)
+        self.now_row.setVisible(on)
+        listed = {*clean_exe_list(self.ctx.settings.get("game_list")), *clean_exe_list(self.ctx.settings.get("game_excludes"))}
+        mine = exe in ("pccooler.exe", "python.exe", "pythonw.exe")
+        can_add = bool(exe) and exe not in listed and not mine
+        self.add_front_game.setVisible(can_add and not (verdict is not None and verdict.is_game))
+        self.add_front_excl.setVisible(can_add and verdict is not None and verdict.is_game)
+
     def rule_count(self) -> int:
         """Number of rules shown."""
         return len(self.rows)
@@ -147,6 +268,7 @@ class RulesPage(QWidget):
     def _modes_changed(self) -> None:
         opts = self._mode_options()
         self.fs_mode.set_options(opts, self.ctx.settings.get("fullscreen_mode"))
+        self.game_mode.set_options(opts, self.ctx.settings.get("game_mode"))
         self.new_mode.set_options(opts, self.new_mode.value() if self.new_mode.value() in dict(opts) else "turbo")
         self.rebuild()
 
@@ -157,8 +279,17 @@ class RulesPage(QWidget):
             self.fs_toggle.setChecked(self.ctx.settings.get("fullscreen_turbo"))
         elif key == "fullscreen_mode":
             self.fs_mode.set_value(self.ctx.settings.get("fullscreen_mode"))
-        if key in ("rules", "fullscreen_turbo", "fullscreen_mode"):
+        elif key == "auto_game":
+            self.auto_toggle.setChecked(self.ctx.settings.get("auto_game"))
+        elif key == "game_mode":
+            self.game_mode.set_value(self.ctx.settings.get("game_mode"))
+        elif key == "game_fullscreen":
+            self.game_fs.setChecked(self.ctx.settings.get("game_fullscreen"))
+        elif key in ("game_list", "game_excludes"):
+            self._sync_lists()
+        if key in ("rules", "fullscreen_turbo", "fullscreen_mode", "auto_game", "game_mode", "game_list", "game_excludes"):
             self._update_status()
+            self._update_now()
 
     def _update(self, index: int, **changes: Any) -> None:
         rules = [dict(r) for r in self.ctx.settings.get("rules")]
@@ -243,7 +374,12 @@ class RulesPage(QWidget):
         if match is not None and not engine.paused:
             mode = engine.mode(match.mode)
             name = mode.name if mode else match.mode
-            self.status.set_text(f"A rule is active now: {name}, because {match.reason}.")
+            if match.trigger == "game":
+                self.status.set_icon("gamepad")
+                self.status.set_text(f"Game detected: {match.title or match.exe}. {name} is in charge until it closes.")
+            else:
+                self.status.set_icon("rules")
+                self.status.set_text(f"A rule is active now: {name}, because {match.reason}.")
             self.status.setVisible(True)
         else:
             self.status.setVisible(False)
