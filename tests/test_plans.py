@@ -195,3 +195,70 @@ def test_importing_what_you_already_have_changes_nothing() -> None:
     result = plan_changes(plan, "overwrite", settings, current)
     assert result.updates == {}
     assert "no change" in result.changes[0].text
+
+
+# ============================================================================ sheets
+
+
+def test_share_sheet_copies_a_code_and_saves_a_file(window: Any, qapp: Any, tmp_path: Any) -> None:
+    from PySide6.QtGui import QGuiApplication
+
+    ctx = window.ctx
+    ctx.engine.set_range("glide", 40, 90)
+    page = window.page("modes")
+    window.show_page("modes")
+    sheet = page.share_plan("glide")
+    assert sheet is not None and sheet.scope.value() == "mode"
+    assert "CPU range 40–90%" in sheet.summary.text()
+    code = sheet.code()
+    assert code.startswith("PCC1:") and f"{len(code)} characters" == sheet.length.text()
+    sheet.copy_button.click()
+    assert QGuiApplication.clipboard().text() == code
+    assert mode_range(parse_plan(code).modes[0]) == (40, 90)
+    path = sheet.save_file(str(tmp_path / "glide plan.txt"))
+    assert path is not None and path.endswith(".pccplan")
+    assert parse_plan(open(path, "rb").read()).name == "Glide"
+    sheet.scope.set_value("all")
+    sheet.refresh()
+    everything = parse_plan(sheet.code())
+    assert everything.kind == "all" and [m.key for m in everything.modes] == ["glide"]
+    sheet.close_sheet()
+
+
+def test_import_sheet_previews_then_applies(window: Any, qapp: Any, tmp_path: Any) -> None:
+    ctx = window.ctx
+    page = window.page("modes")
+    window.show_page("modes")
+    sheet = page.import_plan()
+    assert sheet is not None and not sheet.import_button.isEnabled()
+    sheet.code_box.set_text("PCC1:not-a-real-code")
+    assert sheet.error.isVisibleTo(sheet) and not sheet.import_button.isEnabled()
+    code = to_code(mode_plan(mode_from_dict(LIBRARY)))
+    file = tmp_path / "library.pccplan"
+    file.write_text(to_json(mode_plan(mode_from_dict(LIBRARY))), encoding="utf-8")
+    sheet.open_file(str(file))
+    assert not sheet.error.isVisibleTo(sheet) and sheet.import_button.isEnabled()
+    assert sheet.change_texts() and sheet.change_texts()[0].startswith("New mode: Library")
+    sheet.code_box.set_text(code)
+    sheet.how.set_value("overwrite")
+    sheet._refresh_preview()  # noqa: SLF001
+    assert sheet.apply()
+    assert [m["name"] for m in ctx.settings.get("custom_modes")] == ["Library"]
+    assert ctx.engine.mode("custom-library") is not None
+    assert page.selected() == "custom-library"
+    # the same code again, as new: it is renamed rather than replacing yours
+    again = page.import_plan(code)
+    assert again is not None and "Library 2" in again.change_texts()[0]
+    again.apply()
+    assert [m["name"] for m in ctx.settings.get("custom_modes")] == ["Library", "Library 2"]
+
+
+def test_import_sheet_rejects_unreadable_files(window: Any, tmp_path: Any) -> None:
+    sheet = window.page("modes").import_plan()
+    assert sheet is not None
+    sheet.open_file(str(tmp_path / "missing.pccplan"))
+    assert "Couldn't open" in sheet.error.text()
+    bad = tmp_path / "bad.pccplan"
+    bad.write_bytes(b"\xff\xfe\x00\x81")
+    sheet.open_file(str(bad))
+    assert "isn't text" in sheet.error.text() and not sheet.import_button.isEnabled()

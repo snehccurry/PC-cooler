@@ -16,6 +16,7 @@ from pc_cooler.ui import theme
 from pc_cooler.ui.mode_style import paint_mode_tile
 from pc_cooler.ui.pages._kit import ModeCard
 from pc_cooler.ui.pages.mode_editor import ModeEditorSheet, delete_custom_mode, duplicate_of, save_custom_mode
+from pc_cooler.ui.pages.plan_sheets import ImportPlanSheet, SharePlanSheet
 from pc_cooler.ui.pages.range_editor import CpuRangeEditor
 from pc_cooler.ui.widgets import Button, Card, Kbd, Label, PageHeader, PageScroll
 from pc_cooler.ui.widgets.glide_curve import GlideCurve
@@ -100,7 +101,10 @@ class ModeDetail(Card):
         self.dup_button.clicked.connect(self._duplicate)
         self.delete_button = Button("Delete", "ghost", icon="trash")
         self.delete_button.clicked.connect(self._delete)
-        for b in (self.delete_button, self.dup_button, self.edit_button, self.use_button):
+        self.share_button = Button("Share", "ghost", icon="share")
+        self.share_button.setToolTip("Share this mode as a code or a .pccplan file")
+        self.share_button.clicked.connect(self._share)
+        for b in (self.share_button, self.delete_button, self.dup_button, self.edit_button, self.use_button):
             head.addWidget(b)
         self.body.addLayout(head)
         self.body.addSpacing(6)
@@ -251,6 +255,11 @@ class ModeDetail(Card):
         copy = duplicate_of(self.mode, {m.key for m in self.ctx.engine.modes()})
         self.ctx.window.show_sheet(ModeEditorSheet(self.ctx, copy, is_new=True))
 
+    def _share(self) -> None:
+        if self.mode is None or self.ctx.window is None:
+            return
+        self.ctx.window.show_sheet(SharePlanSheet(self.ctx, self.mode))
+
     def _delete(self) -> None:
         mode = self.mode
         if mode is None or mode.builtin:
@@ -284,8 +293,14 @@ class ModesPage(QWidget):
         outer.addWidget(self.scroll)
         self.new_button = Button("New mode", "primary", icon="plus")
         self.new_button.clicked.connect(self.new_mode)
+        self.import_button = Button("Import", "secondary", icon="download")
+        self.import_button.setToolTip("Import a plan someone shared: a share code or a .pccplan file")
+        self.import_button.clicked.connect(lambda: self.import_plan())
+        self.share_all_button = Button("Share", "secondary", icon="share")
+        self.share_all_button.setToolTip("Share all your modes and automatic settings")
+        self.share_all_button.clicked.connect(lambda: self.share_plan(None))
         self.header = PageHeader(
-            "Modes", [self.new_button],
+            "Modes", [self.import_button, self.share_all_button, self.new_button],
             subtitle="Pick how PC Cooler trades speed for heat. Switching between modes is always gradual.",
         )
         self.scroll.add(self.header)
@@ -334,6 +349,29 @@ class ModesPage(QWidget):
             sheet = ModeEditorSheet(self.ctx, None, is_new=True)
             sheet.saved.connect(self._after_save)
             self.ctx.window.show_sheet(sheet)
+
+    def share_plan(self, key: str | None) -> SharePlanSheet | None:
+        """Open the share sheet for mode *key* (or everything)."""
+        if self.ctx.window is None:
+            return None
+        mode = self.ctx.engine.mode(key) if key else None
+        sheet = SharePlanSheet(self.ctx, mode)
+        self.ctx.window.show_sheet(sheet)
+        return sheet
+
+    def import_plan(self, text: str = "") -> ImportPlanSheet | None:
+        """Open the import sheet (optionally pre-filled with *text*)."""
+        if self.ctx.window is None:
+            return None
+        sheet = ImportPlanSheet(self.ctx, text)
+        sheet.imported.connect(self._after_import)
+        self.ctx.window.show_sheet(sheet)
+        return sheet
+
+    def _after_import(self, added: list) -> None:
+        self.rebuild()
+        if added:
+            self.select(added[0])
 
     def _after_save(self, key: str) -> None:
         self.rebuild()

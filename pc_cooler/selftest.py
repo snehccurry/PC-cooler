@@ -91,6 +91,7 @@ MODULES: tuple[str, ...] = (
     "pc_cooler.ui.pages.insights_page",
     "pc_cooler.ui.pages.mode_editor",
     "pc_cooler.ui.pages.modes_page",
+    "pc_cooler.ui.pages.plan_sheets",
     "pc_cooler.ui.pages.range_editor",
     "pc_cooler.ui.pages.rules_page",
     "pc_cooler.ui.pages.settings_page",
