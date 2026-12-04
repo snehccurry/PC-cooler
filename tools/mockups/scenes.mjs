@@ -27,6 +27,14 @@ const TURBO = toast(0, 1);
 // The Insights screenshot is the whole page; show its top part.
 const insights = (theme) => ({ src: `insights-${theme}`, clip: [0, 0, 1, 0.6], size: [2108, 3348], radius: 1.4, ring: theme === 'dark' });
 
+// Window screenshots are 2560x1600; these cut out one part of the page.
+const WIN = [2560, 1600];
+const rangeCard = (theme) => ({ src: `mode-range-${theme}`, clip: [0.19, 0.265, 0.97, 0.64], size: WIN, radius: 1.2, ring: theme === 'dark' });
+// The share and import sheets, cut out of their windows.
+const SHARE_SHEET = { src: 'share-light', clip: [0.2657, 0.2467, 0.7339, 0.7533], size: WIN, radius: 2.2, ring: false };
+const IMPORT_SHEET = { src: 'import-dark', clip: [0.2583, 0.1786, 0.7417, 0.8201], size: WIN, radius: 2.2, ring: true };
+const GAME_HERO = { src: 'dashboard-game-dark', clip: [0.19, 0.11, 0.97, 0.435], size: WIN, radius: 1.2, ring: true };
+
 const night = (glows) => backdrop({ base: 'linear-gradient(140deg,#050c18 0%,#0a1d36 55%,#081426 100%)', glows });
 
 export const scenes = [
@@ -71,5 +79,26 @@ export const scenes = [
       + copy({ title: 'See what it did, <em>in light or dark</em>', lead: 'Cool time, average CPU limit and temperature, time in each mode and every switch, for 24 hours, 7 or 30 days. Stored only on your PC.' })
       + place('card', { ...insights('light'), x: 560, y: 300, width: 640, anchor: 'top', rotate: -2.5, shadow: 'soft', z: 1 })
       + place('card', { ...insights('dark'), x: 1040, y: 330, width: 640, anchor: 'top', rotate: 2.5, shadow: 'deep', z: 2 }),
+  },
+  {
+    id: 'cpu-range', w: 1600, h: 1000,
+    html: night([[1300, 260, 680, '#fb923c', 0.26], [260, 900, 600, '#5CC8FF', 0.26]])
+      + copy({ title: 'Set the minimum and maximum <em>for every mode</em>', lead: 'Drag the two handles to pick the CPU range Windows may use. The minimum can never pass the maximum, and Reset brings the default back.' })
+      + place('card', { ...rangeCard('dark'), x: 560, y: 285, width: 780, anchor: 'top', rotate: -2, shadow: 'deep', z: 1 })
+      + place('card', { ...rangeCard('light'), x: 1040, y: 610, width: 780, anchor: 'top', rotate: 2, shadow: 'soft', z: 2 }),
+  },
+  {
+    id: 'automatic-game-mode', w: 1600, h: 1000,
+    html: night([[300, 240, 620, '#fb923c', 0.24], [1400, 880, 660, '#5CC8FF', 0.28]])
+      + copy({ title: 'Start a game. <em>Turbo takes over by itself.</em>', lead: 'Automatic game mode spots games from Steam, Epic, GOG, Xbox, Riot, Battle.net and EA, and full-screen games. Your own mode returns when the game closes.' })
+      + place('windows', { src: 'automatic-dark', title: T, x: 660, y: 296, width: 1000, anchor: 'top', shadow: 'soft', z: 1 })
+      + place('card', { ...GAME_HERO, x: 1180, y: 800, width: 700, shadow: 'deep', z: 2 }),
+  },
+  {
+    id: 'share-plans', w: 1600, h: 1000,
+    html: night([[1360, 240, 640, '#a78bfa', 0.3], [240, 900, 600, '#22d3ee', 0.22]])
+      + copy({ title: 'Share your plans <em>with a code</em>', lead: 'Copy a short PCC1 code or save a .pccplan file. Whoever imports it sees every change first, then adds the modes or overwrites their own.' })
+      + place('card', { ...SHARE_SHEET, x: 455, y: 330, width: 620, anchor: 'top', rotate: -2, shadow: 'soft', z: 1 })
+      + place('card', { ...IMPORT_SHEET, x: 1150, y: 270, width: 620, anchor: 'top', rotate: 1.5, shadow: 'deep', z: 2 }),
   },
 ];
