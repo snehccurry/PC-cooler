@@ -8,7 +8,7 @@ plan is restored when you quit.
 
 from __future__ import annotations
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 APP_NAME = "PC Cooler"
 #: Windows AppUserModelID and the single-instance / data-folder identity.
 APP_ID = "snehccurry.PCCooler"

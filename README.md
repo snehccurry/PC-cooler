@@ -20,6 +20,8 @@ pick a mode, switch with a hotkey, and let Glide follow the load for you.</p>
 <a href="https://github.com/snehccurry/PC-cooler/releases/latest"><strong>Download for Windows</strong></a> ·
 <a href="#the-modes">Modes</a> ·
 <a href="#how-glide-works">How Glide works</a> ·
+<a href="#automatic-game-mode">Automatic game mode</a> ·
+<a href="#sharing-plans">Sharing plans</a> ·
 <a href="#hotkeys">Hotkeys</a> ·
 <a href="#safety">Safety</a> ·
 <a href="CHANGELOG.md">Changelog</a>
@@ -27,7 +29,7 @@ pick a mode, switch with a hotkey, and let Glide follow the load for you.</p>
 
 <img src="docs/screenshots/hero-dark.png" width="900" alt="The PC Cooler dashboard in Glide mode: the CPU limit at 50%, gauges for load, limit, clock and temperature, a ten-minute chart of load, limit and temperature, and the mode-switch toast at the bottom">
 
-<sub>Screenshots show simulated demo data, not measurements of a real PC.</sub>
+<sub>Screenshots show simulated data, not measurements of a real PC.</sub>
 
 </div>
 
@@ -44,14 +46,14 @@ hotkey from anywhere, even mid-game, and PC Cooler moves the limits **gradually*
 change is smooth instead of a jolt.
 
 - **Your power plan is never touched.** PC Cooler works in its own plan, and yours comes back when you quit or pause.
-- **No made-up numbers.** Temperatures are shown only when Windows or a monitoring tool provides one, and the source is always named.
+- **No made-up numbers.** A temperature is shown only when it can be trusted, labelled *CPU package* or *Thermal zone* so you know what it measures.
 - **Everything stays on your PC.** No account, no cloud, no telemetry.
 
 PC Cooler 2.0 is a complete rebuild of the original script. See [what changed](CHANGELOG.md).
 
 ## Screenshots
 
-Framed mockups of the real app, rendered from the screenshots in [`docs/screenshots/`](docs/screenshots). They show simulated demo data, not measurements of a real PC.
+Framed mockups of the real app, rendered from the screenshots in [`docs/screenshots/`](docs/screenshots). They show simulated data, not measurements of a real PC.
 
 <img src="docs/mockups/01-hero.webp" width="900" alt="PC Cooler on a laptop: the Dashboard in Glide mode with the CPU limit at 50%, gauges and a ten-minute chart, and the tray menu beside it">
 
@@ -61,6 +63,9 @@ Framed mockups of the real app, rendered from the screenshots in [`docs/screensh
 <img src="docs/mockups/04-mode-editor-and-hotkeys.webp" width="49%" alt="The mode editor for a custom mode, and Settings, Hotkeys with one global hotkey per action">
 <img src="docs/mockups/05-app-rules.webp" width="49%" alt="The App rules page with rules for steam.exe, obs64.exe, kindle.exe and blender.exe, and the Turbo toast for steam.exe">
 <img src="docs/mockups/06-insights.webp" width="49%" alt="The Insights page in light and dark: live gauges, cool time, average CPU limit and temperature, and time in each mode">
+<img src="docs/mockups/07-cpu-range.webp" width="49%" alt="The CPU range slider for Turbo in dark and light: Min 35% and Max 90%, with Reset to default">
+<img src="docs/mockups/08-automatic-game-mode.webp" width="49%" alt="Automatic game mode: ELDEN RING detected and Turbo in charge, on the App rules page and the Dashboard">
+<img src="docs/mockups/09-share-plans.webp" width="49%" alt="The Share a plan sheet with a PCC1 share code, and the Import a plan sheet previewing every change">
 </p>
 
 Regenerate them with `node tools/mockups/generate.mjs` after `python tools/screenshots.py` (see [Development](#development)).
@@ -100,6 +105,28 @@ Create a mode from scratch or **duplicate** a built-in one, then edit everything
 - an optional screen brightness.
 
 Custom modes work everywhere: in hotkeys, in the tray and in app rules. Deleting one can be undone.
+
+### CPU range for every mode
+
+<img src="docs/screenshots/mode-range-dark.png" width="900" alt="The Turbo detail card with its CPU range slider set to Min 35% and Max 90%, the default 10–100% noted next to Reset to default">
+
+Every mode, built-in ones included, has a **CPU range** slider on the Modes page. Drag the two
+handles (or use the arrow keys; Tab moves between them) to set the lowest and highest processor
+state Windows may use:
+
+- In **fixed modes** (Arctic, Focus, Turbo) the handles are the **minimum** and **maximum
+  processor state**. A lower maximum runs cooler and quieter; a higher minimum keeps the CPU from
+  slowing down.
+- In **Glide** and **Auto** they are the **coolest** and **fastest** CPU limit the mode moves
+  between, from 20 % up.
+- The minimum can never pass the maximum: dragging one handle into the other stops there. Steps
+  are 1 %, the values show above the handles while you drag, and the change is saved when you let
+  go.
+- The new range goes through the same soft ramp as a mode switch, so it never jolts.
+- **Reset to default** appears once a range differs from the mode's default, and brings it back.
+  Ranges are saved per mode and travel with [shared plans](#sharing-plans).
+
+<img src="docs/screenshots/mode-range-light.png" width="900" alt="The same CPU range slider in the light theme">
 
 ## How Glide works
 
@@ -184,6 +211,93 @@ bottom of the screen, or be turned off.
 - The first matching rule wins, and the order can be changed. **Picking a mode yourself
   overrides a rule** until that program closes.
 
+### Automatic game mode
+
+<img src="docs/screenshots/automatic-dark.png" width="900" alt="App rules with Automatic game mode on: a banner saying ELDEN RING was detected and Turbo is in charge until it closes, the mode for games, the full-screen option, the program in front now, and the Always a game and Never a game lists">
+
+Turn on **Automatic game mode** (on the Dashboard, on App rules or in the tray) and PC Cooler
+switches to the mode of your choice (Turbo by default) while you play, then gives your own mode
+back a few seconds after the game closes. Every 3 seconds it looks at the window in front:
+
+1. **Your lists win.** Programs on *Always a game* always count; programs on *Never a game*
+   never do.
+2. **Game libraries:** anything started from a Steam, Epic Games, GOG, Xbox (`XboxGames`),
+   Riot, Battle.net, EA / Origin, Ubisoft or Amazon Games library folder, plus a short list of
+   well-known games that install elsewhere (VALORANT, League of Legends, Overwatch, Fortnite,
+   Minecraft, Genshin Impact and others).
+3. **Full screen:** an exclusive full-screen game always counts. Other full-screen windows
+   count only if *Treat other full-screen apps as games* is on. Browsers, video players,
+   launchers, crash reporters and anti-cheat helpers never count.
+
+A game has to stay in front for a moment before PC Cooler switches (one check is never enough),
+and it stays in charge while the game runs in the background, so alt-tabbing doesn't flip
+modes. **App rules still win** over a detected game, and the App rules page shows what is in
+front right now with one-click *It's a game* / *Not a game* buttons.
+
+<img src="docs/screenshots/dashboard-game-dark.png" width="900" alt="The Dashboard while ELDEN RING runs: Turbo in charge with a Game: ELDEN RING chip, and the automatic game mode row saying Turbo stays until the game closes, then back to Glide">
+
+Detection uses only the foreground window's program name, folder and full-screen state. It reads
+nothing inside the game and sends nothing anywhere.
+
+## Sharing plans
+
+<img src="docs/screenshots/share-dark.png" width="900" alt="The Share a plan sheet for the Library mode: Just Library or All my modes + automatic, a summary, the PCC1 share code with its length, Save file and Copy code">
+
+Share one mode, or everything (your custom modes, the CPU ranges you changed, automatic game
+mode and your app rules), from **Modes → Share** or the **Share** button on any mode:
+
+- **Copy code** puts a short **share code** on the clipboard, ready to paste in a chat or a
+  forum post. A single mode is about 400 characters.
+- **Save file…** writes a **`.pccplan`** file (readable JSON) to attach or keep.
+
+To use one, open **Modes → Import**, paste the code (or open the file) and read the preview
+first. It lists every change, then you choose:
+
+- **Add as new modes**: every mode is added next to yours (renamed if a name is taken), their
+  games are added to your lists and their app rules are added where you have none for that
+  program. Nothing of yours is replaced.
+- **Overwrite matching modes**: modes with the same name tag are replaced, built-in modes take
+  the plan's CPU range, and the automatic game settings and app rules are replaced too.
+
+<img src="docs/screenshots/import-light.png" width="900" alt="The Import a plan sheet in the light theme: a pasted share code, Add as new modes selected, and the preview: two new modes, your switches kept, one game added and an existing app rule kept">
+
+Plans contain processor settings and program names only, nothing about you or your PC.
+Everything is checked on import: unknown fields are dropped, values are clamped to safe limits,
+and a damaged, truncated or newer-format code is refused with a plain explanation.
+
+<details>
+<summary>The format</summary>
+
+A `.pccplan` file is UTF-8 JSON:
+
+```json
+{
+  "format": "pccooler-plan",
+  "version": 1,
+  "kind": "mode",
+  "name": "Library",
+  "app": "PC Cooler 2.1.0",
+  "modes": [{ "key": "custom-library", "name": "Library", "behavior": "glide",
+              "low": { "max_cpu": 40, "min_cpu": 5, "boost": "off", "cooling": "passive", "epp": 90 },
+              "high": { "max_cpu": 75, "min_cpu": 5, "boost": "efficient", "cooling": "passive", "epp": 60 },
+              "...": "icon, colour, tagline, battery cap, tuning" }]
+}
+```
+
+A plan of `"kind": "all"` adds `"automatic"` (the game-mode switches and lists) and `"rules"`.
+A built-in mode with a changed range carries `"based_on": "glide"`.
+
+A share code is the same JSON, compacted, compressed with zlib and written in URL-safe base64
+without padding, after the prefix `PCC1:` (the `1` is the format version):
+
+```
+PCC1:eNp9UUFOwzAQ_Eq0XNMqRU0jcuTAiRtHhCLXXSerbuzIdgpRIL-zThASAnHc8cx4…
+```
+
+Spaces and line breaks that chat apps add are ignored when you paste it back.
+
+</details>
+
 ## Insights
 
 <img src="docs/screenshots/insights-dark.png" width="900" alt="Insights for 7 days: live gauges, cool time 37h (86% of 44h tracked), average CPU limit 74%, average temperature 53°C, 19 mode switches, time in each mode per day, a chart of CPU limit, load and temperature, temperature by mode and the mode-switch history">
@@ -259,7 +373,7 @@ python -m pc_cooler
 | `--minimized` | Start in the tray. |
 | `--headless` | Run without a window or tray icon (hotkeys and rules still work). Ctrl+C quits and restores your plan. |
 | `--restore` | Give your original plan back, delete the PC Cooler plan, and exit (or tell the running app to). |
-| `--demo` | Simulated readings and a pretend power plan, with nothing changed in Windows. Uses a separate `demo` data folder. |
+| `--preview` | Simulated readings and a pretend power plan, with nothing changed in Windows. Uses a separate data folder. |
 | `--version` | Print the version. |
 
 A second launch never starts a second copy. It forwards its command to the running one.
@@ -322,19 +436,34 @@ variable). Settings → Data and privacy and the Insights page have buttons that
 
 ## Temperatures
 
-PC Cooler shows a CPU temperature only when one is available, and always says where it comes
-from. It tries these sources in order:
+Windows has no standard way for apps to read the **CPU package** temperature (the one tools like
+HWiNFO show): that needs a kernel driver. Without one, the only temperature Windows shares is
+the firmware's **ACPI thermal zone**, a sensor the laptop maker defines. It is often not the CPU
+at all, and on many laptops it jumps by several degrees from one second to the next.
 
-1. **[LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)** or
-   OpenHardwareMonitor, while it's running. This is the real CPU package temperature and the
-   most accurate source.
-2. The **ACPI thermal zone** performance counter. It needs no admin rights. It's the
-   motherboard's thermal zone, often close to the CPU temperature but not the same, and on some
-   laptops it barely moves.
-3. `MSAcpi_ThermalZoneTemperature` through WMI. This usually needs administrator rights.
+PC Cooler shows a temperature only when it can trust it, and the gauge always says which kind it
+is. It tries these sources in order:
 
-Without any of them the gauges say *Not available*. Everything else (load, clock, CPU limit,
-cool time) still works.
+| Source | Label | Needs |
+| --- | --- | --- |
+| [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) or OpenHardwareMonitor, while running | **CPU package** | the free app running (as administrator for the CPU sensor) |
+| [HWiNFO](https://www.hwinfo.com/) shared memory | **CPU package** | the free HWiNFO running with *Shared Memory Support* on |
+| ACPI thermal zone (performance counter) | **Thermal zone** | nothing |
+| `MSAcpi_ThermalZoneTemperature` (WMI) | **Thermal zone** | administrator rights |
+
+To keep the number honest:
+
+- Readings are taken every 2 seconds and the gauge shows the **median of the last 8 seconds**,
+  so a single spike can't move it (or trip the [thermal guard](#safety)).
+- Thermal zones are read one by one. Zones with a firmware placeholder value (such as exactly
+  27.8 °C) or that haven't changed for 3 minutes are ignored; a zone named for the CPU is
+  preferred.
+- Anything outside 15–115 °C is treated as not a reading.
+- When nothing trustworthy is left, the gauge says **Unavailable** and Settings explains why.
+  Load, clock, CPU limit and cool time keep working.
+
+For the real CPU package temperature, run LibreHardwareMonitor (as administrator) or HWiNFO
+with shared memory on; PC Cooler picks it up within seconds.
 
 ## FAQ & troubleshooting
 
@@ -433,7 +562,7 @@ Handy tools:
 - `python tools/screenshots.py` renders the README images into `docs/screenshots/` from
   simulated data, offscreen (`--list`, `--only`, `--scale`, `--out`).
 - `python tools/seed_demo.py --data-dir C:\Temp\pcc-demo` seeds 35 days of simulated history. Then run
-  `set PCCOOLER_DATA_DIR=C:\Temp\pcc-demo` and `python -m pc_cooler --demo`.
+  `set PCCOOLER_DATA_DIR=C:\Temp\pcc-demo` and `python -m pc_cooler --preview`.
 - `node tools/mockups/generate.mjs` frames those screenshots into the mockups in `docs/mockups/`
   (run `npm install` in `tools/mockups/` once; it uses your installed Chrome or Edge).
 - `python tools/make_assets.py` re-renders the app icon.
