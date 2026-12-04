@@ -71,6 +71,12 @@ class Settings:
     rules: list[dict[str, Any]] = field(default_factory=list)
     fullscreen_turbo: bool = False
     fullscreen_mode: str = "turbo"
+    # automatic game mode
+    auto_game: bool = False
+    game_mode: str = "turbo"
+    game_list: list[str] = field(default_factory=list)
+    game_excludes: list[str] = field(default_factory=list)
+    game_fullscreen: bool = True
     # power plan bookkeeping
     plan_guid: str = ""
     original_plan_guid: str = ""
@@ -155,6 +161,11 @@ VALIDATORS: dict[str, Callable[[Any], bool]] = {
     "rules": _list_of_dicts,
     "fullscreen_turbo": _bool,
     "fullscreen_mode": _str(40),
+    "auto_game": _bool,
+    "game_mode": _str(40),
+    "game_list": lambda v: isinstance(v, list) and len(v) <= 300 and all(isinstance(x, str) and 0 < len(x) <= 120 for x in v),
+    "game_excludes": lambda v: isinstance(v, list) and len(v) <= 300 and all(isinstance(x, str) and 0 < len(x) <= 120 for x in v),
+    "game_fullscreen": _bool,
     "plan_guid": _str(40),
     "original_plan_guid": _str(40),
     "original_plan_name": _str(200),

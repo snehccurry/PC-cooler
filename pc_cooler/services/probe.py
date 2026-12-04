@@ -31,6 +31,9 @@ class Sample:
     fullscreen: bool = False
     on_ac: bool = True
     temp: TempReading | None = None
+    foreground_path: str | None = None
+    foreground_pid: int | None = None
+    exclusive: bool = False
 
     @property
     def temp_c(self) -> float | None:
@@ -53,6 +56,10 @@ class Probe(Protocol):
 
     def running_processes(self) -> set[str]:
         """Lower-case names of running processes."""
+        ...
+
+    def is_running(self, exe: str, pid: int | None = None) -> bool:
+        """True while program *exe* (process *pid*, when known) still runs."""
         ...
 
     def close(self) -> None:
@@ -86,6 +93,9 @@ class SystemProbe:
             fullscreen=fg.fullscreen,
             on_ac=self._ac,
             temp=self.temperature.latest(),
+            foreground_path=fg.path,
+            foreground_pid=fg.pid,
+            exclusive=fg.exclusive,
         )
 
     def temperature_status(self) -> tuple[str, str]:
@@ -93,6 +103,9 @@ class SystemProbe:
 
     def running_processes(self) -> set[str]:
         return sensors.running_process_names()
+
+    def is_running(self, exe: str, pid: int | None = None) -> bool:
+        return system.process_alive(pid, exe)
 
     def close(self) -> None:
         self._freq.close()
@@ -118,6 +131,8 @@ class ScriptedProbe:
     base_mhz: float | None = 2400.0
     processes: set[str] = field(default_factory=set)
     temp_state: tuple[str, str] | None = None
+    foreground_path: str | None = None
+    exclusive: bool = False
 
     def sample(self, t: float) -> Sample:
         values = self.script(t) if self.script is not None else {}
@@ -131,6 +146,8 @@ class ScriptedProbe:
             fullscreen=bool(values.get("fullscreen", self.fullscreen)),
             on_ac=bool(values.get("on_ac", self.on_ac)),
             temp=None if temp_c is None else TempReading(float(temp_c), self.temp_source, t),
+            foreground_path=values.get("foreground_path", self.foreground_path),
+            exclusive=bool(values.get("exclusive", self.exclusive)),
         )
 
     def temperature_status(self) -> tuple[str, str]:
@@ -142,6 +159,10 @@ class ScriptedProbe:
 
     def running_processes(self) -> set[str]:
         return set(self.processes)
+
+    def is_running(self, exe: str, pid: int | None = None) -> bool:
+        name = exe.lower()
+        return name in {p.lower() for p in self.processes} or (self.foreground or "").lower() == name
 
     def close(self) -> None:
         pass

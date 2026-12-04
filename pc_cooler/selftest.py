@@ -46,6 +46,7 @@ MODULES: tuple[str, ...] = (
     "pc_cooler.core",
     "pc_cooler.core.analytics",
     "pc_cooler.core.clock",
+    "pc_cooler.core.games",
     "pc_cooler.core.governor",
     "pc_cooler.core.hotkeys",
     "pc_cooler.core.modes",

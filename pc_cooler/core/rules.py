@@ -60,12 +60,16 @@ class RuleMatch:
     mode: str
     exe: str
     trigger: str
+    #: Friendly name for detected games ("ELDEN RING").
+    title: str = ""
 
     @property
     def reason(self) -> str:
         """Short explanation."""
         if self.trigger == "fullscreen":
             return "full-screen app"
+        if self.trigger == "game":
+            return f"{self.title or self.exe} is running"
         verb = "is in front" if self.trigger == "foreground" else "is running"
         return f"{self.exe} {verb}"
 

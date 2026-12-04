@@ -18,7 +18,9 @@ __all__ = [
     "idle_seconds",
     "Foreground",
     "foreground",
+    "notification_state",
     "notification_state_busy",
+    "process_alive",
     "on_ac_power",
     "battery_percent",
 ]
@@ -67,10 +69,15 @@ def idle_seconds() -> float | None:
 
 @dataclass(frozen=True)
 class Foreground:
-    """The window in front: its process name and whether it covers its whole monitor."""
+    """The window in front: its process name, whether it covers its whole monitor, the program's
+    full path and process id (for game detection), and whether Windows reports an exclusive
+    full-screen Direct3D app."""
 
     exe: str | None
     fullscreen: bool
+    path: str | None = None
+    pid: int | None = None
+    exclusive: bool = False
 
 
 def _window_class(hwnd: int) -> str:
@@ -88,6 +95,34 @@ def _process_name(pid: int) -> str | None:
         return None
 
 
+_path_cache: dict[int, str | None] = {}
+
+
+def _process_path(pid: int) -> str | None:
+    """Full image path via QueryFullProcessImageNameW (works for most protected game processes)."""
+    if pid in _path_cache:
+        return _path_cache[pid]
+    path: str | None = None
+    try:
+        k32 = ctypes.windll.kernel32
+        k32.OpenProcess.restype = wintypes.HANDLE
+        handle = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if handle:
+            try:
+                size = wintypes.DWORD(1024)
+                buf = ctypes.create_unicode_buffer(size.value)
+                if k32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)):
+                    path = buf.value
+            finally:
+                k32.CloseHandle(handle)
+    except (OSError, AttributeError):
+        warn_once(log, _warned, "procpath", "Could not read a program path")
+    if len(_path_cache) > 256:
+        _path_cache.clear()
+    _path_cache[pid] = path
+    return path
+
+
 def foreground() -> Foreground:
     """The foreground window's process and full-screen state (``Foreground(None, False)`` if unknown)."""
     if not IS_WINDOWS:
@@ -100,35 +135,64 @@ def foreground() -> Foreground:
         pid = wintypes.DWORD()
         user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
         exe = _process_name(pid.value) if pid.value else None
+        path = _process_path(pid.value) if pid.value else None
+        pid_v = int(pid.value) if pid.value else None
         if _window_class(hwnd) in _SHELL_CLASSES:
-            return Foreground(exe, False)
+            return Foreground(exe, False, path, pid_v)
         rect = wintypes.RECT()
         if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
-            return Foreground(exe, False)
+            return Foreground(exe, False, path, pid_v)
         monitor = user32.MonitorFromWindow(hwnd, 2)  # MONITOR_DEFAULTTONEAREST
         info = _MONITORINFO()
         info.cbSize = ctypes.sizeof(info)
         if not monitor or not user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
-            return Foreground(exe, False)
+            return Foreground(exe, False, path, pid_v)
         m = info.rcMonitor
         covers = rect.left <= m.left and rect.top <= m.top and rect.right >= m.right and rect.bottom >= m.bottom
-        return Foreground(exe, bool(covers) or notification_state_busy())
+        state = notification_state()
+        exclusive = state == _QUNS_RUNNING_D3D_FULL_SCREEN
+        busy = state in (_QUNS_BUSY, _QUNS_RUNNING_D3D_FULL_SCREEN, _QUNS_PRESENTATION_MODE)
+        return Foreground(exe, bool(covers) or busy, path, pid_v, exclusive)
     except (OSError, AttributeError):
         warn_once(log, _warned, "foreground", "Could not read the foreground window")
         return Foreground(None, False)
 
 
-def notification_state_busy() -> bool:
-    """True while Windows reports a full-screen app, a D3D game or presentation mode."""
+def notification_state() -> int | None:
+    """Windows' SHQueryUserNotificationState value (3 = exclusive full-screen Direct3D), or None."""
     if not IS_WINDOWS:
-        return False
+        return None
     try:
         state = ctypes.c_int(0)
         if ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state)) != 0:
-            return False
-        return state.value in (_QUNS_BUSY, _QUNS_RUNNING_D3D_FULL_SCREEN, _QUNS_PRESENTATION_MODE)
+            return None
+        return int(state.value)
     except (OSError, AttributeError):
         warn_once(log, _warned, "quns", "Could not read the notification state")
+        return None
+
+
+def notification_state_busy() -> bool:
+    """True while Windows reports a full-screen app, a D3D game or presentation mode."""
+    return notification_state() in (_QUNS_BUSY, _QUNS_RUNNING_D3D_FULL_SCREEN, _QUNS_PRESENTATION_MODE)
+
+
+def process_alive(pid: int | None, exe: str) -> bool:
+    """True while process *pid* still runs *exe* (falls back to a name scan without a pid)."""
+    try:
+        import psutil
+
+        if pid:
+            try:
+                return psutil.Process(pid).name().lower() == exe.lower()
+            except psutil.NoSuchProcess:
+                return False
+            except Exception:  # noqa: BLE001 - access denied etc.: fall back to the name scan
+                pass
+        target = exe.lower()
+        return any((proc.info.get("name") or "").lower() == target for proc in psutil.process_iter(["name"]))
+    except Exception:  # noqa: BLE001
+        warn_once(log, _warned, "alive", "Could not check whether a program is still running")
         return False
 
 
