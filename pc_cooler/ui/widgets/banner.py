@@ -20,7 +20,7 @@ _DEFAULT_ICONS = {
     "info": "info",
     "warning": "alert",
     "success": "check_circle",
-    "accent": "sparkle",
+    "accent": "info",
     "danger": "alert",
 }
 

@@ -59,6 +59,8 @@ class Settings:
     brightness_control: bool = False
     # modes
     custom_modes: list[dict[str, Any]] = field(default_factory=list)
+    #: Per-mode CPU range chosen with the slider: ``{"glide": [40, 90]}`` (see core.modes).
+    mode_ranges: dict[str, list[int]] = field(default_factory=dict)
     cycle: list[str] = field(default_factory=lambda: list(DEFAULT_CYCLE))
     # hotkeys & toast
     hotkeys_enabled: bool = True
@@ -121,6 +123,14 @@ def _list_of_str(v: Any) -> bool:
     return isinstance(v, list) and len(v) <= 100 and all(isinstance(x, str) and x for x in v)
 
 
+def _range_map(v: Any) -> bool:
+    return isinstance(v, dict) and len(v) <= 200 and all(
+        isinstance(k, str) and 0 < len(k) <= 40 and isinstance(x, list) and len(x) == 2
+        and all(type(n) is int and 0 <= n <= 100 for n in x) and x[0] <= x[1]
+        for k, x in v.items()
+    )
+
+
 def _hotkey_map(v: Any) -> bool:
     return isinstance(v, dict) and all(isinstance(k, str) and isinstance(x, str) and len(x) <= 60 for k, x in v.items())
 
@@ -136,6 +146,7 @@ VALIDATORS: dict[str, Callable[[Any], bool]] = {
     "thermal_limit_c": _int_range(60, 105),
     "brightness_control": _bool,
     "custom_modes": _list_of_dicts,
+    "mode_ranges": _range_map,
     "cycle": _list_of_str,
     "hotkeys_enabled": _bool,
     "hotkeys": _hotkey_map,

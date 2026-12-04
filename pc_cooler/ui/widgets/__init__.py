@@ -50,6 +50,7 @@ from pc_cooler.ui.widgets.page import PageHeader, PageScroll
 from pc_cooler.ui.widgets.popover import Popover
 from pc_cooler.ui.widgets.popup import PRIORITIES, FloatingPanel, PopupStack, compute_layout, paint_shadow
 from pc_cooler.ui.widgets.progress_ring import ProgressRing
+from pc_cooler.ui.widgets.range_slider import RangeSlider
 from pc_cooler.ui.widgets.select import Select
 from pc_cooler.ui.widgets.settings_row import Divider, SettingsGroup, SettingsRow
 from pc_cooler.ui.widgets.sheet import ConfirmSheet, SheetContent, SheetHost
@@ -92,6 +93,7 @@ __all__ = [
     "Popover",
     "PopupStack",
     "ProgressRing",
+    "RangeSlider",
     "SectionHeader",
     "SegmentedControl",
     "Select",

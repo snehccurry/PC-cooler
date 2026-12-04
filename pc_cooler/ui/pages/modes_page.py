@@ -16,6 +16,7 @@ from pc_cooler.ui import theme
 from pc_cooler.ui.mode_style import paint_mode_tile
 from pc_cooler.ui.pages._kit import ModeCard
 from pc_cooler.ui.pages.mode_editor import ModeEditorSheet, delete_custom_mode, duplicate_of, save_custom_mode
+from pc_cooler.ui.pages.range_editor import CpuRangeEditor
 from pc_cooler.ui.widgets import Button, Card, Kbd, Label, PageHeader, PageScroll
 from pc_cooler.ui.widgets.glide_curve import GlideCurve
 
@@ -107,6 +108,8 @@ class ModeDetail(Card):
         self.description = Label("", "body")
         self.description.setWordWrap(True)
         self.body.addWidget(self.description)
+        self.range_editor = CpuRangeEditor(ctx)
+        self.body.addWidget(self.range_editor)
         self.body.addSpacing(4)
 
         cols = QHBoxLayout()
@@ -156,6 +159,7 @@ class ModeDetail(Card):
         self.tagline.setText(mode.tagline or mode.summary())
         self.description.setText(mode.description or self._generated_description(mode))
         self.description.setVisible(True)
+        self.range_editor.set_mode(mode)
         lo, hi = mode.limit_range()
         self.f_limit.set(_range(lo, hi, "%"))
         self.f_min.set(f"{mode.high.min_cpu}%")

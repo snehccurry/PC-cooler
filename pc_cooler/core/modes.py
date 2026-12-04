@@ -51,6 +51,13 @@ __all__ = [
     "new_custom_key",
     "validate_mode_dict",
     "ModeError",
+    "RANGE_FLOOR",
+    "range_bounds",
+    "mode_range",
+    "clamp_range",
+    "with_range",
+    "apply_ranges",
+    "ranges_from_settings",
 ]
 
 BEHAVIORS: tuple[str, ...] = ("fixed", "glide", "auto")
@@ -373,8 +380,9 @@ BUILTIN_MODES: tuple[Mode, ...] = (
         color="#6FD3FF",
         battery_max=45,
         description=(
-            "Turns turbo boost off, caps the processor at 55% and asks Windows to slow the CPU "
-            "before spinning the fans up. The coolest, quietest setting."
+            "Turns turbo boost off, caps the processor well below full speed (55% unless you change "
+            "its range) and asks Windows to slow the CPU before spinning the fans up. The coolest, "
+            "quietest setting."
         ),
         use_for="Reading, browsing, video, downloads, battery life",
         builtin=True,
@@ -408,8 +416,8 @@ BUILTIN_MODES: tuple[Mode, ...] = (
         battery_max=85,
         description=(
             "Performance and cooling at the same time. Glide watches the CPU load and moves "
-            "the limit between 50% and 100% in small steps: it rises quickly when work "
-            "arrives and eases down slowly when it's done, so it never flaps."
+            "the limit between its coolest and fastest setting in small steps: it rises quickly "
+            "when work arrives and eases down slowly when it's done, so it never flaps."
         ),
         use_for="Mixed use: everyday work with bursts of heavy tasks",
         builtin=True,
@@ -426,7 +434,7 @@ BUILTIN_MODES: tuple[Mode, ...] = (
         color="#FF8A4C",
         battery_max=100,
         description=(
-            "No limits: 100% processor state, aggressive turbo boost and an active cooling "
+            "Full speed: the whole processor range, aggressive turbo boost and an active cooling "
             "policy (fans first). Louder and warmer, as fast as your PC gets."
         ),
         use_for="Games, rendering, compiling, exports",
@@ -466,8 +474,87 @@ def builtin(key: str) -> Mode:
     raise KeyError(key)
 
 
-def all_modes(custom: list[dict[str, Any]] | None = None) -> list[Mode]:
-    """Built-in modes followed by the valid custom modes from settings (invalid ones skipped)."""
+# =========================================================================== per-mode CPU range
+#
+# Every mode has a *CPU range* the user can change with one two-handle slider:
+#
+# * fixed modes: ``(minimum processor state, maximum processor state)`` — Windows keeps the CPU
+#   between the two (PROCTHROTTLEMIN / PROCTHROTTLEMAX);
+# * Glide and Auto: ``(coolest limit, fastest limit)`` — the CPU limit moves between the two.
+#
+# The user's choice is stored per mode key in ``settings.mode_ranges`` (``{"glide": [40, 90]}``)
+# and applied on top of the mode's own definition; removing the entry resets the mode.
+
+#: Lowest value the maximum may take: below this a PC becomes unusably slow.
+RANGE_FLOOR = 20
+
+
+def range_bounds(behavior: str) -> tuple[int, int, int]:
+    """``(lowest minimum, lowest maximum, highest maximum)`` for a mode *behavior*."""
+    if behavior == "fixed":
+        return 0, RANGE_FLOOR, 100
+    return RANGE_FLOOR, RANGE_FLOOR, 100
+
+
+def mode_range(mode: Mode) -> tuple[int, int]:
+    """The mode's current CPU range (see the comment above)."""
+    if mode.behavior == "fixed":
+        return mode.high.min_cpu, mode.high.max_cpu
+    return mode.low.max_cpu, mode.high.max_cpu
+
+
+def clamp_range(behavior: str, lo: Any, hi: Any) -> tuple[int, int]:
+    """*lo*/*hi* forced into the allowed bounds, with ``lo <= hi`` (raises ModeError for non-numbers)."""
+    try:
+        lo_i, hi_i = int(round(float(lo))), int(round(float(hi)))
+    except (TypeError, ValueError) as exc:
+        raise ModeError("A CPU range needs two numbers") from exc
+    lo_min, hi_min, top = range_bounds(behavior)
+    hi_i = max(hi_min, min(top, hi_i))
+    lo_i = max(lo_min, min(hi_i, lo_i))
+    return lo_i, hi_i
+
+
+def with_range(mode: Mode, lo: Any, hi: Any) -> Mode:
+    """*mode* with its CPU range set to *lo*–*hi* (clamped; everything else unchanged)."""
+    lo_i, hi_i = clamp_range(mode.behavior, lo, hi)
+    if mode.behavior == "fixed":
+        high = replace(mode.high, max_cpu=hi_i, min_cpu=lo_i)
+        return replace(mode, low=high, high=high)
+    high = replace(mode.high, max_cpu=hi_i, min_cpu=min(mode.high.min_cpu, lo_i))
+    low = replace(mode.low, max_cpu=lo_i, min_cpu=min(mode.low.min_cpu, lo_i))
+    return replace(mode, low=low, high=high)
+
+
+def ranges_from_settings(raw: Any) -> dict[str, tuple[int, int]]:
+    """Valid ``{key: (lo, hi)}`` entries from ``settings.mode_ranges`` (others skipped)."""
+    out: dict[str, tuple[int, int]] = {}
+    if not isinstance(raw, dict):
+        return out
+    for key, value in raw.items():
+        if not isinstance(key, str) or not isinstance(value, (list, tuple)) or len(value) != 2:
+            continue
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value):
+            continue
+        out[key] = (int(round(value[0])), int(round(value[1])))
+    return out
+
+
+def apply_ranges(modes: list[Mode], ranges: Any) -> list[Mode]:
+    """*modes* with the user's CPU ranges (``settings.mode_ranges``) applied."""
+    wanted = ranges_from_settings(ranges)
+    if not wanted:
+        return list(modes)
+    return [with_range(m, *wanted[m.key]) if m.key in wanted else m for m in modes]
+
+
+def all_modes(custom: list[dict[str, Any]] | None = None, ranges: Any = None) -> list[Mode]:
+    """Built-in modes, then the valid custom modes from settings (invalid ones skipped), with the
+    user's CPU ranges (*ranges*, ``settings.mode_ranges``) applied."""
+    return apply_ranges(_all_base_modes(custom), ranges)
+
+
+def _all_base_modes(custom: list[dict[str, Any]] | None = None) -> list[Mode]:
     out = list(BUILTIN_MODES)
     seen = set(BUILTIN_KEYS)
     for data in custom or []:

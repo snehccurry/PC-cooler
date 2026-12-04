@@ -71,7 +71,12 @@ def save_custom_mode(ctx: AppContext, mode: Mode, *, in_cycle: bool, replace_key
             cycle.insert(old.index(target), mode.key)
         else:
             cycle.append(mode.key)
-    ctx.settings.update(custom_modes=custom, cycle=cycle)
+    # The editor shows (and saves) the mode with its CPU range applied, so the saved values become
+    # the mode's own and the slider's override is no longer needed.
+    ranges = dict(ctx.settings.get("mode_ranges"))
+    ranges.pop(target, None)
+    ranges.pop(mode.key, None)
+    ctx.settings.update(custom_modes=custom, cycle=cycle, mode_ranges=ranges)
 
 
 def delete_custom_mode(ctx: AppContext, key: str) -> dict[str, Any] | None:

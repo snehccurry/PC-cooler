@@ -83,7 +83,7 @@ class EmptyState(QWidget):
 
     def __init__(
         self,
-        icon: str = "sparkle",
+        icon: str = "info",
         title: str = "",
         body: str = "",
         action: QWidget | None = None,

@@ -24,7 +24,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 from pc_cooler.core.clock import Clock
 from pc_cooler.core.governor import Decision, Governor, RampRates, Signals, ThermalGuard
-from pc_cooler.core.modes import BUILTIN_KEYS, CpuProfile, Mode, all_modes
+from pc_cooler.core.modes import BUILTIN_KEYS, CpuProfile, Mode, all_modes, apply_ranges, clamp_range, mode_range
 from pc_cooler.core.rules import RuleMatch
 from pc_cooler.data.repository import Repository
 from pc_cooler.data.settings import SettingsStore
@@ -124,7 +124,8 @@ class ModeEngine(QObject):
 
     # ------------------------------------------------------------------ modes
     def _rebuild_modes(self) -> None:
-        self._modes = {m.key: m for m in all_modes(self.settings.get("custom_modes"))}
+        self._base_modes = {m.key: m for m in all_modes(self.settings.get("custom_modes"))}
+        self._modes = {m.key: m for m in apply_ranges(list(self._base_modes.values()), self.settings.get("mode_ranges"))}
         if self.repo is not None:
             try:
                 self.repo.remember_labels((m.key, m.name, m.color) for m in self._modes.values())
@@ -138,6 +139,35 @@ class ModeEngine(QObject):
     def mode(self, key: str) -> Mode | None:
         """The mode *key*, or None."""
         return self._modes.get(key)
+
+    def base_mode(self, key: str) -> Mode | None:
+        """Mode *key* as defined, without the user's CPU range (what "Reset" goes back to)."""
+        return self._base_modes.get(key)
+
+    def has_custom_range(self, key: str) -> bool:
+        """True when the user changed mode *key*'s CPU range."""
+        base, mode = self._base_modes.get(key), self._modes.get(key)
+        return base is not None and mode is not None and mode_range(base) != mode_range(mode)
+
+    def set_range(self, key: str, lo: int, hi: int) -> bool:
+        """Store a CPU range for mode *key* (clamped); the governor ramps to it softly."""
+        mode = self._base_modes.get(key)
+        if mode is None:
+            return False
+        lo, hi = clamp_range(mode.behavior, lo, hi)
+        ranges = dict(self.settings.get("mode_ranges"))
+        if (lo, hi) == mode_range(mode):
+            ranges.pop(key, None)
+        else:
+            ranges[key] = [lo, hi]
+        self.settings.update(mode_ranges=ranges)
+        return True
+
+    def reset_range(self, key: str) -> None:
+        """Forget the user's CPU range for mode *key*."""
+        ranges = dict(self.settings.get("mode_ranges"))
+        if ranges.pop(key, None) is not None:
+            self.settings.update(mode_ranges=ranges)
 
     def mode_names(self) -> dict[str, str]:
         """key → name for every mode (plus ``"off"`` → ``"Paused"``)."""
@@ -305,7 +335,7 @@ class ModeEngine(QObject):
         self._bright = _Brightness()
 
     def _on_setting(self, key: str) -> None:
-        if key == "custom_modes":
+        if key in ("custom_modes", "mode_ranges"):
             self._rebuild_modes()
             if self.user_mode not in self._modes:
                 previous = self.user_mode
