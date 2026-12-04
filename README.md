@@ -49,6 +49,22 @@ change is smooth instead of a jolt.
 
 PC Cooler 2.0 is a complete rebuild of the original script. See [what changed](CHANGELOG.md).
 
+## Screenshots
+
+Framed mockups of the real app, rendered from the screenshots in [`docs/screenshots/`](docs/screenshots). They show simulated demo data, not measurements of a real PC.
+
+<img src="docs/mockups/01-hero.webp" width="900" alt="PC Cooler on a laptop: the Dashboard in Glide mode with the CPU limit at 50%, gauges and a ten-minute chart, and the tray menu beside it">
+
+<p>
+<img src="docs/mockups/02-modes.webp" width="49%" alt="The Modes page with Arctic, Focus, Glide, Turbo, Auto and a custom Library mode, and the Arctic mode-switch toast">
+<img src="docs/mockups/03-glide.webp" width="49%" alt="The Glide detail card: the CPU limit rises from 50% to 100% as load grows, with the Glide toast">
+<img src="docs/mockups/04-mode-editor-and-hotkeys.webp" width="49%" alt="The mode editor for a custom mode, and Settings, Hotkeys with one global hotkey per action">
+<img src="docs/mockups/05-app-rules.webp" width="49%" alt="The App rules page with rules for steam.exe, obs64.exe, kindle.exe and blender.exe, and the Turbo toast for steam.exe">
+<img src="docs/mockups/06-insights.webp" width="49%" alt="The Insights page in light and dark: live gauges, cool time, average CPU limit and temperature, and time in each mode">
+</p>
+
+Regenerate them with `node tools/mockups/generate.mjs` after `python tools/screenshots.py` (see [Development](#development)).
+
 ## The modes
 
 <img src="docs/screenshots/modes-dark.png" width="900" alt="The Modes page: cards for Arctic, Focus, Glide (active), Turbo, Auto and a custom mode called Library, each with its CPU limit range and hotkey, above the Glide detail card">
@@ -418,6 +434,8 @@ Handy tools:
   simulated data, offscreen (`--list`, `--only`, `--scale`, `--out`).
 - `python tools/seed_demo.py --data-dir C:\Temp\pcc-demo` seeds 35 days of simulated history. Then run
   `set PCCOOLER_DATA_DIR=C:\Temp\pcc-demo` and `python -m pc_cooler --demo`.
+- `node tools/mockups/generate.mjs` frames those screenshots into the mockups in `docs/mockups/`
+  (run `npm install` in `tools/mockups/` once; it uses your installed Chrome or Edge).
 - `python tools/make_assets.py` re-renders the app icon.
 
 Environment switches:
@@ -441,7 +459,7 @@ PC-cooler/
 │   └── assets/              icon and fonts
 ├── tests/                   pytest + pytest-qt
 ├── tools/                   screenshots, demo data, icon
-├── docs/                    ARCHITECTURE.md and screenshots
+├── docs/                    ARCHITECTURE.md, screenshots and mockups
 ├── packaging/entry.py       PyInstaller entry script
 ├── pc_cooler.spec           PyInstaller build
 └── .github/workflows/ci.yml CI: lint, tests, build, releases
