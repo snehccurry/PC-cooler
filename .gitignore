@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# PC Cooler runtime data (when PCCOOLER_DATA_DIR points inside the repo)
+*.db
+*.db-wal
+*.db-shm
+*.lock
+settings.json
+logs/
+exports/
+
+# OS / editors
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+.idea/

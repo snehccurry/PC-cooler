@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pc-cooler"
+version = "2.1.0"
+description = "Keeps your Windows laptop cool and quiet: named cooling modes, soft switching, hotkeys and local analytics."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "snehccurry" }]
+keywords = ["cooling", "laptop", "thermal", "power plan", "powercfg", "fan noise", "windows"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Win32 (MS Windows)",
+    "Intended Audience :: End Users/Desktop",
+    "Natural Language :: English",
+    "Operating System :: Microsoft :: Windows :: Windows 10",
+    "Operating System :: Microsoft :: Windows :: Windows 11",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: System :: Hardware",
+    "Topic :: Utilities",
+]
+dependencies = [
+    "PySide6-Essentials>=6.8,<6.10",
+    "psutil>=5.9",
+    "pywin32>=306; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "pytest-qt>=4.2", "pyinstaller>=6.10", "ruff>=0.5"]
+
+[project.urls]
+Homepage = "https://github.com/snehccurry/PC-cooler"
+Source = "https://github.com/snehccurry/PC-cooler"
+Issues = "https://github.com/snehccurry/PC-cooler/issues"
+Releases = "https://github.com/snehccurry/PC-cooler/releases"
+Changelog = "https://github.com/snehccurry/PC-cooler/blob/main/CHANGELOG.md"
+
+[project.gui-scripts]
+pc-cooler = "pc_cooler.app:main"
+
+[tool.setuptools.packages.find]
+include = ["pc_cooler*"]
+
+[tool.setuptools.package-data]
+pc_cooler = ["assets/*", "assets/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+qt_api = "pyside6"
+addopts = "-p no:cacheprovider"
+
+[tool.ruff]
+line-length = 130
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "B008", "B905"]
