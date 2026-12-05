@@ -12,8 +12,6 @@ pick a mode, switch with a hotkey, and let Glide follow the load for you.</p>
 <p>
 <a href="https://github.com/snehccurry/PC-cooler/actions/workflows/ci.yml"><img src="https://github.com/snehccurry/PC-cooler/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5CC8FF" alt="MIT License"></a>
-<img src="https://img.shields.io/badge/python-3.10%2B-5CC8FF" alt="Python 3.10+">
-<img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5CC8FF" alt="Windows 10 and 11">
 </p>
 
 <p>
@@ -27,11 +25,19 @@ pick a mode, switch with a hotkey, and let Glide follow the load for you.</p>
 <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-<img src="docs/screenshots/hero-dark.png" width="900" alt="The PC Cooler dashboard in Glide mode: the CPU limit at 50%, gauges for load, limit, clock and temperature, a ten-minute chart of load, limit and temperature, and the mode-switch toast at the bottom">
+<img src="docs/mockups/01-hero.webp" width="900" alt="PC Cooler on a laptop: the Dashboard in Glide mode with the CPU limit at 50%, gauges and a ten-minute chart, and the tray menu beside it">
 
 <sub>Screenshots show simulated data, not measurements of a real PC.</sub>
 
 </div>
+
+## What you get
+
+- **A cooler, quieter laptop for everyday work.** Arctic and Focus hold the processor back while you browse, write, study or sit in calls, so the fans can stay quiet.
+- **Full speed the moment you need it.** One global hotkey switches modes from anywhere, even mid-game. Automatic game mode switches to Turbo while you play and gives your own mode back when the game closes.
+- **No sudden jolts.** Glide follows the CPU load and moves the limit in small steps: fast up, slow down.
+- **Your own power plan, untouched.** PC Cooler works in its own plan and gives yours back when you pause or quit.
+- **A clear record of what it did.** Time in each mode, cool time and temperatures, kept on your PC.
 
 ## Why PC Cooler
 
@@ -54,8 +60,6 @@ PC Cooler 2.0 is a complete rebuild of the original script. See [what changed](C
 ## Screenshots
 
 Framed mockups of the real app, rendered from the screenshots in [`docs/screenshots/`](docs/screenshots). They show simulated data, not measurements of a real PC.
-
-<img src="docs/mockups/01-hero.webp" width="900" alt="PC Cooler on a laptop: the Dashboard in Glide mode with the CPU limit at 50%, gauges and a ten-minute chart, and the tray menu beside it">
 
 <p>
 <img src="docs/mockups/02-modes.webp" width="49%" alt="The Modes page with Arctic, Focus, Glide, Turbo, Auto and a custom Library mode, and the Arctic mode-switch toast">
@@ -599,7 +603,7 @@ How it fits together (the governor, the power plan, the data model, tests and pa
 
 ## Credits & license
 
-- PC Cooler was created by **snehccurry**. Released under the [MIT License](LICENSE).
+- Built by Abhay Gaur ([snehccurry](https://github.com/snehccurry)), founder of [Longai Industries](https://longai-industries.pages.dev/). Released under the [MIT License](LICENSE).
 - The UI kit is shared with [Madhura](https://github.com/snehccurry/Madhura), by the same author.
 - Typeface when Segoe UI isn't available: [Inter](https://rsms.me/inter/) by The Inter Project
   Authors, bundled under the [SIL Open Font License 1.1](pc_cooler/assets/fonts/OFL.txt).
